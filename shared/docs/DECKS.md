@@ -44,6 +44,7 @@ own, your partials in a folder listed in `decks.json`.
   "checks":   "tools/checks.js",       // your own checks, run by `decks check`
   "private":  ["acme"],                // names that must never reach shared/slides
   "presenter": "Presented by Example Co · hello@example.com",  // the package README's sign-off
+  "publish":  "rsync -a {package}/ host:/var/www/{name}/",  // what `decks publish` runs (see Publishing)
   "ignore":   ["shared/"],             // hidden from the studio's front page and switcher
   "agent":    "codex",                 // the agent toolbar's CLI; false = off (default: claude)
   "mode":     "decks",                 // hybrid (default) | design | decks: see below
@@ -1001,6 +1002,38 @@ team photo and every client's reference logos, and a package that
 shipped all of them would be handing over other people's material.
 The README in the package ends with `decks.json` "presenter" (e.g.
 `"Presented by Example Co · hello@example.com"`) when you set one.
+
+### Publishing
+
+`decks publish <deck>` packages the deck (as above), then hands the folder
+to whatever tool `decks.json` names. decks knows no host:
+
+```json
+{ "publish": "rsync -a {package}/ deploy@example.com:/var/www/{name}/" }
+{ "publish": { "command": "netlify deploy --dir {package} --prod", "pdf": false } }
+{ "publish": { "command": "share publish {package} --state {deck}/share.json --title {title} --category Deck --publish", "pdf": true } }
+```
+
+Placeholders: `{package}` (absolute path of the package folder), `{deck}`
+(the deck folder), `{name}` (its name), `{title}` (the deck's `<title>`),
+`{pdf}` (the PDF's path, empty without one). Each is filled into **one
+argument**, whatever it holds; the command is split into words (single and
+double quotes group them) and run **without a shell**, so a title cannot
+become a command. Its output streams through and decks exits with its exit
+code. `"pdf": true` adds the PDF to the package (the string form has none);
+an argument that is only `{pdf}` is left out when there is no PDF.
+
+```bash
+decks publish talks/quarterly-review --dry-run   # print the arguments, run nothing
+decks publish talks/quarterly-review -- --draft  # extra arguments, appended
+decks publish talks/quarterly-review --skip-package   # reuse the package as it is
+decks publish talks/quarterly-review --no-pdf
+```
+
+**The package is rebuilt every time**, so nothing a publisher writes may
+live inside it. Keep state files (an id, a site name) in the deck folder,
+as in `{deck}/share.json` above. On Windows a `.cmd` shim cannot be run
+without a shell: name the `.exe`, or `node path/to/script.js`.
 
 **The test is the one the tool prints**: open the package's
 `index.html` with the network off. Belt and braces, from the deck's

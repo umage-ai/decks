@@ -14,6 +14,10 @@
   repo to its design.
 - `shared/local.css`, imported after `project.css`: a decks repo's
   additions to its design. Empty, and unused, elsewhere.
+- `decks publish <deck>`: packages the deck, then runs the command in `decks.json`
+  "publish" (placeholders `{package}` `{deck}` `{name}` `{title}` `{pdf}`, each one
+  argument, no shell). decks knows no host. `--dry-run`, `--skip-package`,
+  `--no-pdf`, and extra arguments after `--`.
 
 ## 0.1.1 — 2026-12-14
 
