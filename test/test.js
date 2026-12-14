@@ -396,6 +396,13 @@ function groups(env) {
         }
         cfg('nonexistent-publisher-xyz {package}');
         check(run(['publish', 'talks/q3', '--skip-package'], p).code !== 0, 'a command that cannot start fails');
+        // A relative path in the command is the project's, not the deck's.
+        fs.mkdirSync(path.join(p, 'tools'), { recursive: true });
+        fs.copyFileSync(rec, path.join(p, 'tools', 'rec.js'));
+        fs.rmSync(out, { force: true });
+        cfg(q(process.execPath) + ' tools/rec.js argv.json {name}');
+        const rel = run(['publish', 'talks/q3', '--skip-package'], p);
+        check(rel.code === 0 && fs.existsSync(out) && got()[0] === 'q3', 'the command runs in the project folder: tools/rec.js and argv.json are found there', rel.out.slice(-300));
       } finally { fs.rmSync(p, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }
     },
 

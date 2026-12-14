@@ -19,7 +19,9 @@
 
    The command is split into arguments (single and double quotes, and
    \" \\ inside double quotes) and run WITHOUT a shell, so nothing in a
-   title can become a command. Its output streams through; decks exits
+   title can become a command. It runs in the project folder (where
+   decks.json is), so a relative path such as tools/deploy.js works. Its
+   output streams through; decks exits
    with its exit code.
 
    The package folder is rebuilt on every run: a publisher that keeps
@@ -140,7 +142,7 @@ function main() {
     return;
   }
   console.log(`Publishing ${deck}: ${path.basename(argv[0])}`);
-  const child = spawn(argv[0], argv.slice(1), { stdio: 'inherit', cwd: deckDir });
+  const child = spawn(argv[0], argv.slice(1), { stdio: 'inherit', cwd: PROJECT.root });
   child.on('error', e => {
     console.error(`Could not run "${argv[0]}": ${e.message}`);
     process.exit(127);

@@ -1019,7 +1019,8 @@ Placeholders: `{package}` (absolute path of the package folder), `{deck}`
 `{pdf}` (the PDF's path, empty without one). Each is filled into **one
 argument**, whatever it holds; the command is split into words (single and
 double quotes group them) and run **without a shell**, so a title cannot
-become a command. Its output streams through and decks exits with its exit
+become a command. It runs in the project folder, where `decks.json` is, so
+`node tools/deploy.js {package}` finds `tools/`. Its output streams through and decks exits with its exit
 code. `"pdf": true` adds the PDF to the package (the string form has none);
 an argument that is only `{pdf}` is left out when there is no PDF.
 

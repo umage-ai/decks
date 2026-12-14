@@ -22,6 +22,7 @@
        "private":  ["acme"],             names that must never appear in shared/slides
        "ignore":   ["shared/", "tools/"] hidden from the studio's front page and the switcher
        "agent":    "codex"               the agent toolbar's CLI, or its options; false = off
+       "publish":  "rsync -a {package}/ …" what `decks publish` runs after packaging (tools/publish-deck.js)
        "mode":     "decks"               hybrid (default) | design | decks — lib/design.js
        "design":   "https://…/brand.git" where a decks repo's design comes from (lib/design.js)
        "extend":   false                 a decks repo may not add to its design
