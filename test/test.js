@@ -1,0 +1,943 @@
+#!/usr/bin/env node
+/* ============================================================
+   decks — tests for the studio and the deck tools in Redline
+   ------------------------------------------------------------
+     node tools/test-editor.js              # everything (~2 min)
+     node tools/test-editor.js --quick      # skip the sweep over every deck
+     node tools/test-editor.js --only add,skip   # just these groups
+     node tools/test-editor.js --pdf        # also run the PDF export button
+     node tools/test-editor.js --keep       # leave the scratch repo behind
+
+   The deck tools (shared/redline.ext.js, shared/redline/) write into
+   index.html, .redline/ and switcher-ignore.json, so they are never tested
+   against the real repo. Each run builds a SCRATCH REPO in the temp folder
+   — shared/, the tools, and two fixture decks made from
+   shared/template.html — starts tools/studio.js on it with Redline (from
+   the checkout tools/lib/redline.js finds), and drives headless Chrome
+   through every flow a person uses: the keys, the clicks, the sheet.
+   Headless Chrome only gets the overlay with ?redline on the URL. Every
+   group starts from a pristine fixture and fresh browser storage, so a
+   failure in one does not cascade into the next.
+
+   What is asserted is what the user would notice: the bytes in the file
+   (entities kept, byte-identical round trips), the notes Redline holds,
+   the slide the deck lands on, the overlay coming back after a reload.
+
+   One group runs against the REAL repo, read-only: `align` loads every deck
+   and checks that the elements scripts.js captured line up one to one with
+   the start tags in its file — the property Settings and + Slide rely on.
+   A change to the tokenizer or to how decks are written shows up there
+   first.
+
+   Needs Chrome or Edge (CHROME=<path>), a built Redline checkout, and the
+   network (the fonts come from the CDN, as in every deck). No npm install.
+   Read docs/editor/README.md before changing the tools; add a group here
+   for anything they learn.
+   ============================================================ */
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn, execFileSync } = require('child_process');
+const { withChrome, evaluate, waitFor, sleep } = require('../tools/lib/chrome');
+const { serveStatic } = require('../tools/lib/static');
+const { findRedline } = require('../tools/lib/redline');
+
+const REPO = path.resolve(__dirname, '..');   // the package
+const CLI = path.join(REPO, 'bin', 'decks.js');
+const TOOLS = path.join(REPO, 'tools');
+/* The align sweep's decks: --sweep <project>, else this repo (its slide library). */
+const SWEEP = path.resolve(process.argv.includes('--sweep') ? process.argv[process.argv.indexOf('--sweep') + 1] : REPO);
+const argv = process.argv.slice(2);
+const flag = n => argv.includes('--' + n);
+const optv = n => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : null; };
+const ONLY = optv('only') ? optv('only').split(',') : null;
+
+// ---------------------------------------------------------------- fixture
+const SECTIONS = `
+    <section class="slide-cover" data-transition="fade">
+      <div class="cover-mark"></div>
+    </section>
+
+    <section id="intro">
+      <p class="eyebrow">Fixture</p>
+      <h2>Fixture heading</h2>
+      <p class="subhead">First paragraph &mdash; with an entity</p>
+    </section>
+
+    <section>
+      <h2>A list</h2>
+      <ul class="agenda-list">
+        <li>Item one</li>
+        <li>Item two &rarr; next</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Doomed slide</h2>
+      <p>Skip me.</p>
+    </section>
+
+    <section>
+      <section><h2>Stack top</h2></section>
+      <section><h2>Stack below</h2></section>
+    </section>
+
+    <section class="slide-outro" data-transition="fade">
+      <h2>Thanks</h2>
+    </section>
+`;
+
+function copyDir(from, to, skip = () => false) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const e of fs.readdirSync(from, { withFileTypes: true })) {
+    if (skip(e.name)) continue;
+    const a = path.join(from, e.name), b = path.join(to, e.name);
+    if (e.isDirectory()) copyDir(a, b, skip); else fs.copyFileSync(a, b);
+  }
+}
+
+function buildScratch() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'umage-editor-test-'));
+  execFileSync(process.execPath, [CLI, 'init', dir], { stdio: 'ignore' });
+  // The agent toolbar, when Redline has it, runs a stand-in that only waits
+  // for input: no test ever starts a real agent CLI.
+  const cfg = path.join(dir, 'decks.json');
+  fs.writeFileSync(cfg, JSON.stringify({ ...JSON.parse(fs.readFileSync(cfg, 'utf8')),
+    agent: { command: process.execPath, args: ['-e', 'process.stdin.resume()'], label: 'stand-in' },
+    partials: ['brand/slides'] }, null, 2) + '\n');
+  fs.writeFileSync(path.join(dir, 'switcher-ignore.json'), JSON.stringify(['shared/', 'tools/'], null, 2) + '\n');
+  // A project partial with an image under ../shared/, for + Slide's path rewriting.
+  fs.mkdirSync(path.join(dir, 'brand', 'slides'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'brand', 'slides', 'picture.html'), '<!-- A picture, for the tests. -->\n'
+    + '<section>\n  <h2>A picture</h2>\n  <img class="screenshot" src="../shared/placeholders/screenshot.png" alt="">\n</section>\n');
+  return dir;
+}
+
+/* depth: how many folders down the deck sits — the template is written for one. */
+function fixtureHtml(title, depth = 1) {
+  const tpl = fs.readFileSync(path.join(REPO, 'shared', 'template.html'), 'utf8');
+  const a = tpl.indexOf('<!-- SLIDES:START -->'), b = tpl.indexOf('<!-- SLIDES:END -->');
+  if (a < 0 || b < 0) throw new Error('shared/template.html lost its SLIDES markers');
+  return (tpl.slice(0, a) + '<!-- SLIDES:START -->\n' + SECTIONS + '\n    ' + tpl.slice(b))
+    .replace(/<title>[\s\S]*?<\/title>/, `<title>${title}</title>`)
+    .replace(/(["(])\.\.\/shared\//g, `$1${'../'.repeat(depth)}shared/`);
+}
+
+// ---------------------------------------------------------------- harness
+const results = [];
+let current = null;
+function check(cond, what, detail) {
+  current.checks.push({ ok: !!cond, what, detail });
+  if (!cond) current.failed = true;
+  return !!cond;
+}
+
+/* The studio on the scratch repo, with Redline from `redlineDir`. */
+function startStudio(dir, port, extra = [], redlineDir = null) {
+  return new Promise((resolve, reject) => {
+    const env = { ...process.env };
+    if (redlineDir) env.REDLINE_DIR = redlineDir;
+    const child = spawn(process.execPath, [path.join(TOOLS, 'studio.js'), '--port', String(port), ...extra], { cwd: dir, env });
+    let out = '';
+    const timer = setTimeout(() => reject(new Error('studio did not start: ' + out)), 10000);
+    child.stdout.on('data', c => {
+      out += c;
+      const m = /studio — (http:\/\/localhost:\d+)\//.exec(out);
+      if (m) { clearTimeout(timer); resolve({ origin: m[1], output: () => out, stop: () => new Promise(r => { child.removeAllListeners('exit'); child.once('exit', r); child.kill(); }) }); }
+    });
+    child.stderr.on('data', c => { out += c; });
+    child.on('exit', code => reject(new Error(`studio exited (${code}): ${out}`)));
+  });
+}
+
+// CDP input — real key and mouse events, as a person makes them.
+const KEYS = { '+': [107, 'NumpadAdd'], e: [69, 'KeyE'], c: [67, 'KeyC'], a: [65, 'KeyA'], d: [68, 'KeyD'], f: [70, 'KeyF'], n: [78, 'KeyN'], k: [75, 'KeyK'],
+  ',': [188, 'Comma'], Enter: [13, 'Enter'], Escape: [27, 'Escape'], End: [35, 'End'], ArrowRight: [39, 'ArrowRight'] };
+async function key(c, k, mods = 0) {
+  const [code, name] = KEYS[k];
+  const text = k.length === 1 ? k : k === 'Enter' ? '\r' : undefined;
+  await c.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code: name, windowsVirtualKeyCode: code, text, modifiers: mods });
+  await c.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: name, windowsVirtualKeyCode: code, modifiers: mods });
+}
+const type = (c, text) => c.send('Input.insertText', { text });
+const ev = (c, js) => evaluate(c, js);
+/* In Redline's shadow root, where the deck tools draw: `r` is the root. */
+const sr = (c, js) => ev(c, `(() => { const h = document.querySelector('redline-root'); const r = h && h.shadowRoot; if (!r) return null; return ${js}; })()`);
+const srWait = (c, js, opts) => waitFor(c, `(() => { const h = document.querySelector('redline-root'); const r = h && h.shadowRoot; return !!r && !!(${js}); })()`, opts);
+const ready = c => waitFor(c, `typeof Reveal !== 'undefined' && Reveal.isReady()`);
+const toolsUp = c => waitFor(c, `!!window.umageRedline && !!window.umageRedlineDeck`, { tries: 100 });
+const sheetUp = c => srWait(c, `r.querySelector('.umx-sheet:not([hidden]) .umx-set-body')`, { tries: 50 });
+const press = (c, set, val) => sr(c, `r.querySelector('.umx-sheet [data-set="${set}"]${val !== undefined ? `[data-val="${val}"]` : ''}').click()`);
+async function setInput(c, set, val) {
+  await sr(c, `(() => { const i = r.querySelector('.umx-sheet [data-set="${set}"]'); i.value = ${JSON.stringify(val)}; i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+}
+/* Run an action that makes the deck write its file and reload, and wait for
+   the NEW page — the old one is also "ready", which is the race. */
+async function reloading(c, action) {
+  await ev(c, `window.__old = 1`);
+  await action();
+  if (!await waitFor(c, `window.__old !== 1`, { tries: 100 })) throw new Error('the page never reloaded');
+  await ready(c);
+  await toolsUp(c);
+  await sleep(600);
+}
+/* Elements as parsed vs the file's start tags: 0 when Settings and + Slide can find everything. */
+const misses = c => ev(c, `(async () => { const m = await import('/shared/redline/source.js'); const a = m.align(await (await fetch(location.pathname, { cache: 'no-store' })).text()); return a ? a.miss : -1; })()`);
+
+// ---------------------------------------------------------------- groups
+function groups(env) {
+  const { dir, origin } = env;
+  // Two folders down, so the paths a pasted partial brings must be rewritten.
+  const DECK = '2026/fixture-deck', OTHER = 'other-deck';
+  const deckFile = path.join(dir, DECK, 'index.html');
+  const read = () => fs.readFileSync(deckFile, 'utf8');
+  const notes = async () => ((await (await fetch(`${origin}/__redline/notes`, { headers: { 'x-redline': '1' } })).json()).notes || []);
+
+  function reset() {
+    fs.mkdirSync(path.join(dir, DECK), { recursive: true });
+    fs.mkdirSync(path.join(dir, OTHER), { recursive: true });
+    fs.writeFileSync(deckFile, fixtureHtml('Fixture deck', 2));
+    fs.writeFileSync(path.join(dir, OTHER, 'index.html'), fixtureHtml('Other deck'));
+    fs.rmSync(path.join(dir, '.redline'), { recursive: true, force: true });
+    fs.rmSync(path.join(dir, DECK, 'screenshots'), { recursive: true, force: true });
+    fs.writeFileSync(path.join(dir, 'switcher-ignore.json'), JSON.stringify(['shared/', 'tools/'], null, 2) + '\n');
+  }
+  /* A fresh page on the fixture at slide h, the overlay opened with `k`. */
+  async function open(c, h, k = 'e') {
+    // Through another page first: a navigation that only changes the hash
+    // keeps the old document — and the last group's overlay — alive.
+    await c.send('Page.navigate', { url: `${origin}/_studio/hello` });
+    await sleep(300);
+    await ev(c, `try { sessionStorage.clear(); localStorage.clear(); } catch (e) {}`);
+    await c.send('Page.navigate', { url: `${origin}/${DECK}/?redline#/${h}` });
+    await sleep(600);
+    await ready(c);
+    await toolsUp(c);
+    await sleep(400);
+    if (k) { await key(c, k); await sleep(800); }
+  }
+
+  return {
+    // The CLI, no browser: init, new, and update's manifest rules.
+    async cli() {
+      const run = (args, cwd) => { try { return { code: 0, out: execFileSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', stdio: 'pipe' }) }; }
+        catch (e) { return { code: e.status, out: String(e.stdout || '') + String(e.stderr || '') }; } };
+      const p = fs.mkdtempSync(path.join(os.tmpdir(), 'decks-cli-'));
+      try {
+        check(run(['init', p, '--no-redline'], p).code === 0, 'init succeeds');
+        const man = () => JSON.parse(fs.readFileSync(path.join(p, 'shared', '.decks-manifest.json'), 'utf8'));
+        check(fs.existsSync(path.join(p, 'shared', 'scripts.js')) && Object.keys(man().files).length > 50, 'the runtime is vendored, with a manifest', Object.keys(man().files).length);
+        check(fs.existsSync(path.join(p, 'shared', 'theme.css')) && !man().files['shared/theme.css'], 'theme.css is written and is the project\'s, not in the manifest');
+        check(fs.existsSync(path.join(p, 'shared', 'project.css')) && !man().files['shared/project.css'], 'project.css is written and is the project’s, not in the manifest');
+        check(fs.existsSync(path.join(p, 'decks.json')) && fs.existsSync(path.join(p, '.claude', 'skills', 'apply-review', 'SKILL.md')), 'decks.json and the skills');
+        check(/shared\/docs\/DECKS\.md/.test(fs.readFileSync(path.join(p, 'CLAUDE.md'), 'utf8')), 'CLAUDE.md points at the guide');
+        check(run(['init', p, '--no-redline'], p).code !== 0, 'a second init is refused');
+        const n = run(['new', 'talks/2026/kickoff', '--title', 'Kick & off'], p);
+        const deck = path.join(p, 'talks', '2026', 'kickoff', 'index.html');
+        const html = fs.existsSync(deck) ? fs.readFileSync(deck, 'utf8') : '';
+        check(n.code === 0 && /href="\.\.\/\.\.\/\.\.\/shared\/styles\.css"/.test(html) && !/"\.\.\/shared\//.test(html), 'new: paths fixed for a deck three folders down', n.out.slice(0, 200));
+        check(/<title>Kick &amp; off<\/title>/.test(html), 'new: the title, escaped');
+        check(run(['new', 'talks/2026/kickoff'], p).code !== 0, 'new refuses to overwrite');
+        check(/All checks passed/.test(run(['check'], p).out), 'decks check passes in a fresh project');
+        check(/0 unchanged|unchanged/.test(run(['update', '--dry-run'], p).out), 'update --dry-run reports');
+        // An edited file is kept; the project's own files are never touched.
+        const styles = path.join(p, 'shared', 'styles.css');
+        fs.appendFileSync(styles, '\n/* mine */\n');
+        fs.mkdirSync(path.join(p, 'shared', 'themes', 'mine'), { recursive: true });
+        fs.writeFileSync(path.join(p, 'shared', 'themes', 'mine', 'theme.css'), '/* mine */');
+        fs.writeFileSync(path.join(p, 'shared', 'theme.css'), '/* my default */');
+        // A tool file the project never touched, but from an older version: its
+        // manifest hash is what is on disk, and that differs from this package.
+        const scripts = path.join(p, 'shared', 'scripts.js');
+        fs.writeFileSync(scripts, '/* old runtime */');
+        const hash = t => require('crypto').createHash('sha256').update(Buffer.from(t.replace(/\r\n/g, '\n'))).digest('hex').slice(0, 16);
+        // …and one the new version no longer ships.
+        fs.writeFileSync(path.join(p, 'shared', 'obsolete.js'), '/* gone */');
+        const m = man();
+        m.files['shared/scripts.js'] = hash('/* old runtime */');
+        m.files['shared/obsolete.js'] = hash('/* gone */');
+        fs.writeFileSync(path.join(p, 'shared', '.decks-manifest.json'), JSON.stringify(m));
+        const u = run(['update'], p);
+        check(u.code === 0, 'update succeeds', u.out.slice(0, 300));
+        check(fs.readFileSync(scripts, 'utf8') === fs.readFileSync(path.join(REPO, 'shared', 'scripts.js'), 'utf8'), 'an untouched old file is updated');
+        check(/\/\* mine \*\//.test(fs.readFileSync(styles, 'utf8')) && /Kept[\s\S]*shared\/styles\.css/.test(u.out), 'an edited file is kept, and said so', u.out.slice(0, 400));
+        check(!fs.existsSync(path.join(p, 'shared', 'obsolete.js')) && /Removed[\s\S]*obsolete\.js/.test(u.out), 'a file the tool no longer ships is removed');
+        check(fs.readFileSync(path.join(p, 'shared', 'theme.css'), 'utf8') === '/* my default */' && fs.existsSync(path.join(p, 'shared', 'themes', 'mine', 'theme.css')), 'theme.css and the project\'s own theme are untouched');
+        run(['update', '--force'], p);
+        check(!/\/\* mine \*\//.test(fs.readFileSync(styles, 'utf8')), '--force replaces the edited file');
+      } finally { fs.rmSync(p, { recursive: true, force: true }); }
+    },
+
+    // The server's own contract, no browser.
+    async studio() {
+      reset();
+      const hello = await (await fetch(`${origin}/_studio/hello`)).json();
+      check(hello.studio === 1 && hello.redline === true, 'hello answers, with Redline', JSON.stringify(hello));
+      const front = await (await fetch(`${origin}/`)).text();
+      check(front.includes('fixture-deck') && front.includes('other-deck'), 'front page lists the decks');
+      const deckRes = await fetch(`${origin}/${DECK}/`, { headers: { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/140' } });
+      check(deckRes.headers.get('cache-control') === 'no-store', 'a deck is no-store, so it never sits in the back/forward cache holding its streams', deckRes.headers.get('cache-control'));
+      check((await fetch(`${origin}/shared/styles.css`)).headers.get('cache-control') === 'no-cache', '…while its assets stay no-cache');
+      fs.mkdirSync(path.join(dir, DECK, 'screenshots'), { recursive: true });
+      fs.writeFileSync(path.join(dir, DECK, 'screenshots', 'index.html'), '<title>gallery</title>');
+      check(!(await (await fetch(`${origin}/`)).text()).includes('screenshots/index.html'), 'front page leaves out screenshot galleries');
+      const evil = await fetch(`${origin}/_studio/fs/write?p=x.txt`, { method: 'POST', body: 'x', headers: { Origin: 'https://evil.example' } });
+      check(evil.status === 403, 'a write from another origin is refused', evil.status);
+      check(!fs.existsSync(path.join(dir, 'x.txt')), '…and nothing was written');
+      const climb = await fetch(`${origin}/_studio/fs/read?p=../etc`);
+      check(climb.status === 403, '.. is refused', climb.status);
+      fs.mkdirSync(path.join(dir, '.git'), { recursive: true });
+      fs.writeFileSync(path.join(dir, '.git', 'config'), 'secret');
+      check((await fetch(`${origin}/.git/config`)).status !== 200, '.git is never served');
+      check((await fetch(`${origin}/_studio/fs/read?p=.git/config`)).status === 403, '.git is never read through the API');
+      const w = await fetch(`${origin}/_studio/fs/write?p=${DECK}/probe.txt`, { method: 'POST', body: 'hello' });
+      check(w.ok && fs.readFileSync(path.join(dir, DECK, 'probe.txt'), 'utf8') === 'hello', 'a same-origin write lands');
+      const r = await fetch(`${origin}/_studio/fs/read?p=${DECK}/probe.txt`);
+      check(r.ok && (await r.text()) === 'hello' && r.headers.get('x-mtime'), 'read returns the bytes and an mtime');
+      const bad = await fetch(`${origin}/_studio/run`, { method: 'POST', body: JSON.stringify({ task: 'rm', deck: DECK }) });
+      check(bad.status === 400, 'an unknown task is refused', bad.status);
+      fs.rmSync(path.join(dir, DECK, 'probe.txt'));
+      check(!(await (await fetch(`${origin}/_studio/hello`)).json()).dev, 'not in dev mode unless asked');
+      const notDev = await fetch(`${origin}/_studio/run`, { method: 'POST', body: JSON.stringify({ task: 'test' }) });
+      check(notDev.status === 400, 'the test-suite task exists only in --dev', notDev.status);
+      // --dev: the page's errors are printed in the studio's terminal.
+      const dev = await startStudio(dir, 8900 + Math.floor(Math.random() * 90), ['--dev'], env.redlineDir);
+      try {
+        check((await (await fetch(`${dev.origin}/_studio/hello`)).json()).dev === true, '--dev says so in hello');
+        await fetch(`${dev.origin}/_studio/log`, { method: 'POST', body: JSON.stringify({ level: 'error', msg: 'boom from the page', where: 'redline.ext.js:1:1' }) });
+        await fetch(`${dev.origin}/_studio/fs/write?p=${DECK}/probe.txt`, { method: 'POST', body: 'x' });
+        await sleep(300);
+        check(/\[browser error\] boom from the page/.test(dev.output()), 'a browser error prints in the terminal', dev.output().slice(-300));
+        check(/write .*probe\.txt/.test(dev.output()), 'writes are logged');
+        fs.rmSync(path.join(dir, DECK, 'probe.txt'));
+      } finally { await dev.stop(); }
+      // No Redline: the studio still serves, and says there are no review tools.
+      const bare = await startStudio(dir, 8990 + Math.floor(Math.random() * 9), [], path.join(dir, 'no-redline-here'));
+      try {
+        await sleep(300);   // resolved on the URL line; the rest follows it
+        check(/NO REVIEW TOOLS/.test(bare.output()), 'without Redline the studio says there are no review tools', bare.output().slice(0, 300));
+        check(!(await (await fetch(`${bare.origin}/${DECK}/`, { headers: { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/140' } })).text()).includes('data-redline-client'), '…and serves decks without the overlay');
+      } finally { await bare.stop(); }
+    },
+
+    // The agent toolbar (@umage.ai/redline-agent, Redline 0.9+): on by default
+    // when installed, off with decks.json "agent": false. A is the Agent's,
+    // + is + Slide: neither takes the other's key.
+    async agent(c) {
+      reset();
+      const out = env.studioOutput();
+      if (/No agent toolbar · (not installed|this Redline is too old)/.test(out)) {
+        check(true, 'skipped: no agent package or an older Redline (' + /No agent toolbar · (.*)/.exec(out)[1] + ')');
+        return;
+      }
+      check(/Agent toolbar on .*runs stand-in/.test(out), 'the studio says the agent toolbar is on, with what it runs', out.slice(0, 600));
+      const config = async o => (await (await fetch(`${o}/__redline/config`, { headers: { 'x-redline': '1' } })).json()).extensions || [];
+      const exts = await config(origin);
+      check(exts.some(u => /agent/.test(u)), 'Redline lists the agent panel', JSON.stringify(exts));
+      const rows = `r.querySelectorAll('.umx-modal[data-kind=add] .umx-row[data-i]').length > 3`;
+      const bar = `[...r.querySelectorAll('.bar button[data-ext]')].map(b => b.dataset.ext + ':' + (b.querySelector('kbd')?.textContent || '')).join(' ')`;
+      // Three pages in a row: each holds two event streams (live reload, the
+      // agent's status), and pages left behind used to keep theirs (see
+      // serveFile), starving the third page's module loads.
+      for (let i = 0; i < 3; i++) {
+        await open(c, 2, 'e');
+        const both = await srWait(c, `r.querySelector('.bar button[data-ext="agent"]') && r.querySelector('.bar button[data-ext="umage-deck"]')`, { tries: 50 });
+        if (!check(both, `the deck tools and the Agent button are both on the bar (page ${i + 1})`, await sr(c, bar))) break;
+        if (i === 0) check(/agent:A(\s|$)/.test(await sr(c, bar)), 'the Agent button has A', await sr(c, bar));
+        await key(c, '+');
+        await srWait(c, rows, { tries: 30 });
+        if (!check(await sr(c, rows), `+ opens + Slide with the Agent button loaded (page ${i + 1})`, await sr(c, bar))) break;
+      }
+      const cfgFile = path.join(dir, 'decks.json');
+      const before = fs.readFileSync(cfgFile, 'utf8');
+      fs.writeFileSync(cfgFile, JSON.stringify({ ...JSON.parse(before), agent: false }));
+      const off = await startStudio(dir, 8980 + Math.floor(Math.random() * 9), [], env.redlineDir);
+      try {
+        await sleep(300);
+        check(/No agent toolbar · off in decks.json/.test(off.output()), 'decks.json "agent": false turns it off, and says so', off.output().slice(0, 600));
+        check(!(await config(off.origin)).some(u => /agent/.test(u)), '…and Redline has no agent panel');
+      } finally { await off.stop(); fs.writeFileSync(cfgFile, before); }
+    },
+
+    // Redline on the studio: injection rules, direct edits, the deck tools on its bar.
+    async redline(c) {
+      reset();
+      const page = async (q, ua) => (await fetch(`${origin}/${DECK}/${q}`, { headers: { accept: 'text/html', 'user-agent': ua } })).text();
+      check((await page('', 'Mozilla/5.0 Chrome/140')).includes('data-redline-client'), 'a deck gets the overlay');
+      check(!(await page('', 'Mozilla/5.0 HeadlessChrome/140')).includes('data-redline-client'), 'not in headless Chrome (shoot.js, export-pdf.js, check.js)');
+      check(!(await page('?print-pdf', 'Mozilla/5.0 Chrome/140')).includes('data-redline-client'), 'not in ?print-pdf');
+      check(!(await (await fetch(`${origin}/`, { headers: { accept: 'text/html' } })).text()).includes('data-redline-client'), 'not on the front page');
+      check((await (await fetch(`${origin}/_studio/decks`)).json()).some(d => d.rel === `${DECK}/index.html`), '/_studio/decks lists the decks');
+      check(!fs.existsSync(path.join(dir, 'shared', 'editor.js')), 'the classic editor is gone');
+
+      // A direct edit: entity kept, a one-line diff, draft marks cleared.
+      fs.writeFileSync(deckFile, read().replace('<section id="intro">', '<section id="intro" data-draft="text">').replace('<p class="subhead">', '<p class="subhead" data-draft>'));
+      const lines = read().split('\n');
+      const edit = async (from, to) => (await fetch(`${origin}/__redline/edit`, { method: 'POST', headers: { 'x-redline': '1', 'content-type': 'application/json' },
+        body: JSON.stringify({ from, to, tag: 'p', url: `${origin}/${DECK}/#/intro` }) })).json();
+      const r = await edit('First paragraph — with an entity', 'First paragraph — with an entity, edited — twice');
+      check(r.ok, 'Redline applies text with a named entity in it', JSON.stringify(r));
+      const after = read().split('\n');
+      const changed = after.filter((l, i) => l !== lines[i]);
+      check(/<p class="subhead">First paragraph &mdash; with an entity, edited &mdash; twice<\/p>/.test(read()), 'entities spelled as the deck spells them, draft mark gone', changed.join(' | '));
+      check(/<section id="intro">/.test(read()), 'the section loses its draft mark with its last draft text');
+      check(after.length === lines.length && changed.length === 2, 'only those two lines change', changed.join(' | '));
+      const dup = await edit('Item one', 'x');
+      check(!dup.ok, 'text that is not in a <p> is refused', JSON.stringify(dup));
+
+      // In the browser: E opens Redline's text mode, the deck tools are on its bar.
+      await sleep(400);
+      await open(c, 1, 'e');
+      check(await sr(c, `/Text/.test(r.querySelector('.bar button.on')?.textContent || '')`), 'E opens Redline in text mode');
+      check(await sr(c, `['umage-play','umage-deck'].every(id => r.querySelector('.bar button[data-ext="' + id + '"]')) && !r.querySelector('.bar button[data-ext="umage-add"]')`), 'the bar carries ▶ and Deck, not the whole set');
+      await sr(c, `r.querySelector('.bar button[data-ext="umage-deck"]').click()`);
+      await srWait(c, `r.querySelector('.xbar[data-toolbar="umage-deck"]')`, { tries: 20 });
+      check(await sr(c, `['umage-play','umage-slide','umage-decks','umage-preview','umage-add','umage-settings'].every(id => r.querySelector('.xbar button[data-ext="' + id + '"]'))`), 'Deck opens a toolbar with the deck tools');
+      await key(c, 'Escape');
+      check(await sr(c, `!r.querySelector('.xbar') && !!r.querySelector('.bar button[data-ext="umage-deck"]')`), '…and Esc goes back to the main bar');
+      check(await ev(c, `document.documentElement.classList.contains('umage-reviewing')`), 'the page knows it is being reviewed (zoom and kiosk hold)');
+      check(await ev(c, `window.umageRedline.page() === '/${DECK}#intro'`), 'notes are keyed by the slide id', await ev(c, `window.umageRedline.page()`));
+      await key(c, 'ArrowRight');
+      await sleep(600);
+      check(await ev(c, `window.umageRedline.page() === '/${DECK}#slide-3'`), '…or by its number', await ev(c, `window.umageRedline.page()`));
+      await key(c, 'n');
+      await sleep(500);
+      check(await ev(c, `document.querySelector('.reveal').style.width.startsWith('calc(100% - ')`), 'the deck is laid out beside the notes panel', await ev(c, `document.querySelector('.reveal').style.width`));
+      await key(c, 'n');
+      await sleep(300);
+      check(await ev(c, `!document.querySelector('.reveal').style.width`), '…and back to full width when it closes');
+      await key(c, ',');
+      await sheetUp(c);
+      check(await sr(c, `!!r.querySelector('.umx-sheet:not([hidden])')`), 'comma opens the settings sheet');
+      check(await ev(c, `document.querySelector('.reveal').style.width === 'calc(100% - 460px)'`), 'the deck is laid out beside the sheet', await ev(c, `document.querySelector('.reveal').style.width`));
+      await sr(c, `(() => { const i = r.querySelector('.umx-sheet [data-set="title"]'); i.focus(); })()`);
+      await type(c, 'xa,');
+      await sleep(300);
+      check(await ev(c, `Reveal.getIndices().h === 2 && !Reveal.isOverview()`), 'typing in the sheet does not drive the deck');
+      check(await sr(c, `!r.querySelector('.umx-modal') && !!r.querySelector('.umx-sheet:not([hidden])')`), '…nor the overlay’s keys');
+    },
+
+    // An outside write (an agent) reloads the deck and Redline comes back as it was.
+    async reload(c) {
+      reset();
+      await open(c, 2, 'e');
+      await key(c, 'n');
+      await sleep(500);
+      await reloading(c, async () => fs.writeFileSync(deckFile, read().replace('Item one', 'Item one (agent)')));
+      check(await ev(c, `Reveal.getIndices().h`) === 2, 'lands on the same slide');
+      check(await sr(c, `/Text/.test(r.querySelector('.bar button.on')?.textContent || '')`), 'back in text mode');
+      check(await ev(c, `window.umageRedline.panelState().open`), 'notes panel open again');
+      check(await ev(c, `Reveal.getCurrentSlide().textContent.includes('(agent)')`), 'shows the agent’s text');
+    },
+
+    // Present online: the studio job builds the right launch, and ?present is a talk, not a review.
+    async online(c) {
+      reset();
+      const run = async body => (await (await fetch(`${origin}/_studio/run`, { method: 'POST', body: JSON.stringify({ task: 'present', deck: DECK, dry: true, ...body }) })).text());
+      const plain = await run({ window: true });
+      check(/--app=file:\/\/\/\S*2026\/fixture-deck\/index\.html\?present\b/.test(plain), 'opens the deck from disk with ?present', plain.slice(0, 400));
+      check(/--user-data-dir=\S*umage-present-chrome/.test(plain) && /--disable-backgrounding-occluded-windows/.test(plain), 'its own profile, never throttled when covered');
+      check(process.platform !== 'win32' || /--window-size=1294,757\b/.test(plain), 'the window is sized so the content is 1280×720', plain.slice(0, 400));
+      check(/"ok":true/.test(plain), 'the dry run succeeds');
+      const big = await run({ size: '1920x1080', fullscreen: true, slide: '3' });
+      check(/--start-fullscreen/.test(big) && !/--window-size/.test(big) && /\?present#\/2\b/.test(big), 'full screen, from slide 3', big.slice(0, 400));
+      const odd = await run({ size: '99999x1; calc', browser: 'netscape', window: true });
+      check(!/99999|calc/.test(odd) && /umage-present-chrome/.test(odd), 'anything else falls back to Chrome at 1280×720');
+      // Frameless, the default: the viewer when this machine has one, a browser window (said) when it has not.
+      const bare = await run({ slide: '3' });
+      check(/--window-borderless/.test(bare) && /--url=\/res\/2026\/fixture-deck\/index\.html\?present#\/2/.test(bare) && !/--app=/.test(bare)
+        || /frameless viewer is not available/.test(bare), 'frameless launches the viewer (or says why it cannot)', bare.slice(0, 400));
+      // ?present: no overlay, and the review keys do nothing.
+      await c.send('Page.navigate', { url: `${origin}/_studio/hello` });
+      await sleep(300);
+      await c.send('Page.navigate', { url: `${origin}/${DECK}/?present&redline#/1` });
+      await sleep(600);
+      await ready(c);
+      await key(c, 'e');
+      await sleep(1200);
+      check(await ev(c, `!document.querySelector('redline-root') && !window.umageReview`), '?present: no overlay, no review keys');
+      await open(c, 1, ',');
+      await sheetUp(c);
+      check(await sr(c, `/Launch/.test(r.querySelector('.umx-set-row[data-row="Launch"] [data-set=runPresent]')?.textContent || '')`), 'the settings sheet has ▶ Launch');
+      await press(c, 'presentBrowser', 'edge');
+      await sleep(300);
+      check(await sr(c, `r.querySelector('[data-set=presentBrowser].on')?.dataset.val === 'edge'`) && await ev(c, `JSON.parse(localStorage.getItem('umage-present')).browser === 'edge'`),
+        'Browser switches, and is kept in this browser');
+      check(!read().includes('umage-present') && !/data-present/.test(read()), '…not in the deck');
+      check((await (await fetch(`${origin}/_studio/hello`)).json()).tasks.includes('present'), 'hello lists the tasks it can run');
+    },
+
+    // + Slide: the partial goes in after the current slide, every text marked draft, with a note asking for its copy.
+    async add(c) {
+      reset();
+      await open(c, 2, '+');
+      await srWait(c, `r.querySelectorAll('.umx-modal[data-kind=add] .umx-row[data-i]').length > 3`, { tries: 50 });
+      check(/after slide 3/.test(await sr(c, `r.querySelector('.umx-add-where').textContent`)), 'says where the slide goes');
+      await type(c, 'offerings');
+      await sleep(300);
+      await key(c, 'Enter');
+      await sleep(400);
+      check(/offerings/.test(await sr(c, `(r.querySelector('.umx-add-detail b') || {}).textContent || ''`)), 'the search finds the partial and Enter picks it');
+      await type(c, 'Three ways we deploy.');
+      await reloading(c, () => sr(c, `r.querySelector('[data-add=go]').click()`));
+      const s = await ev(c, `(s => ({ h: Reveal.getIndices().h, draft: s.getAttribute('data-draft'), texts: s.querySelectorAll('[data-draft]').length }))(Reveal.getCurrentSlide())`);
+      check(s.h === 3, 'lands on the new slide, after the one it was added from', JSON.stringify(s));
+      check(s.draft === 'offerings' && s.texts > 0, 'the section and its texts are marked data-draft', JSON.stringify(s));
+      await srWait(c, `r.querySelector('.bar button[data-ext="umage-drafts"]')`, { tries: 20 });
+      check(await sr(c, `/draft/.test(r.querySelector('.bar button[data-ext="umage-drafts"]')?.textContent || '')`), 'the bar flags the drafts');
+      const n = await notes();
+      const mine = n.find(x => /New “offerings” slide/.test(x.body));
+      check(mine && mine.page === `/${DECK}#slide-4` && mine.whole, 'a note on the new slide asks for its copy', JSON.stringify(n.map(x => [x.page, x.body.slice(0, 40)])));
+      check(mine && mine.body.startsWith('Three ways we deploy.'), '…opening with what the person asked for');
+      check(await ev(c, `window.umageRedline.notes('page').length`) === 1, 'Redline shows it on the new slide');
+      check(await misses(c) === 0, 'the file still aligns after the insert');
+      // A partial's ../shared/ paths are rewritten for where the deck sits.
+      await key(c, '+');
+      await srWait(c, `r.querySelectorAll('.umx-modal[data-kind=add] .umx-row[data-i]').length > 3`, { tries: 50 });
+      await type(c, 'picture');
+      await sleep(300);
+      await key(c, 'Enter');
+      await sleep(300);
+      await reloading(c, () => sr(c, `r.querySelector('[data-add=go]').click()`));
+      check(/src="\.\.\/\.\.\/shared\/placeholders\//.test(read()) && !/src="\.\.\/shared\//.test(read()), 'its ../shared/ paths are rewritten for the deck’s depth');
+      check(await ev(c, `[...Reveal.getCurrentSlide().querySelectorAll('img')].every(i => i.complete && i.naturalWidth > 0)`), '…and its images load');
+      // On the outro, the new slide goes in front of it.
+      await ev(c, `Reveal.slide(Reveal.getHorizontalSlides().length - 1)`);
+      await sleep(600);
+      await key(c, '+');
+      await srWait(c, `r.querySelectorAll('.umx-modal[data-kind=add] .umx-row[data-i]').length > 3`, { tries: 50 });
+      check(/outro stays last/.test(await sr(c, `r.querySelector('.umx-add-where').textContent`)), 'on the outro, it goes in front of it');
+      await type(c, 'catchphrase');
+      await sleep(300);
+      await key(c, 'Enter');
+      await sleep(300);
+      await reloading(c, () => sr(c, `r.querySelector('[data-add=go]').click()`));
+      check(await ev(c, `Reveal.getSlides().pop().classList.contains('slide-outro')`), 'the outro is still last');
+    },
+
+    // Settings: skip leaves the slide in the file, show-again brings it back.
+    async skip(c) {
+      reset();
+      await open(c, 3, ',');
+      await sheetUp(c);
+      const total = await ev(c, `Reveal.getTotalSlides()`);
+      await reloading(c, () => press(c, 'skip', 'hidden'));
+      check(/<section data-visibility="hidden">\s*<h2>Doomed slide/.test(read()), 'data-visibility="hidden" written on the section');
+      check(await ev(c, `Reveal.getTotalSlides()`) === total - 1, 'the deck has one slide fewer');
+      check(await misses(c) === 0, 'alignment steps over the hidden slide');
+      if (!await sr(c, `!!r.querySelector('.umx-sheet:not([hidden])')`)) await key(c, ',');
+      await sheetUp(c);
+      await srWait(c, `r.querySelector('.umx-skipped')`, { tries: 30 });
+      check((await sr(c, `(r.querySelector('.umx-skipped') || {}).textContent || ''`)).includes('Doomed slide'), 'the sheet lists it under Skipped slides');
+      await reloading(c, () => press(c, 'unskip', '0'));
+      check(!read().includes('data-visibility'), 'shown again');
+      // The title card and the outro cannot be skipped.
+      await ev(c, `Reveal.slide(0)`);
+      await sleep(600);
+      if (!await sr(c, `!!r.querySelector('.umx-sheet:not([hidden])')`)) { await key(c, ','); await sheetUp(c); }
+      const was = read();
+      await press(c, 'skip', 'hidden');
+      await sleep(1200);
+      check(read() === was, 'the title card cannot be skipped');
+    },
+
+    // Settings: the presentation timer, block lengths, speaker notes.
+    async timer(c) {
+      reset();
+      await open(c, 1, ',');
+      await sheetUp(c);
+      await reloading(c, () => setInput(c, 'start', '09:00'));
+      check(await sr(c, `!!r.querySelector('.umx-sheet:not([hidden])')`), 'the sheet comes back after the reload');
+      await reloading(c, () => setInput(c, 'secDur', '20'));
+      await ev(c, `Reveal.slide(3)`);
+      await sleep(500);
+      await reloading(c, () => setInput(c, 'secDur', '15'));
+      check(/<body[^>]*data-presentation-start="09:00"/.test(read()), 'the planned start goes on <body>');
+      check((read().match(/data-duration="(\d+)"/g) || []).join() === 'data-duration="20",data-duration="15"', 'block lengths go on their sections');
+      const sched = JSON.parse(await ev(c, `JSON.stringify(umageSchedule().map(b => [b.fromText, b.endText]))`));
+      check(JSON.stringify(sched) === '[["09:00","09:20"],["09:20","09:35"]]', 'umageSchedule counts the running order from the start', JSON.stringify(sched));
+      check(await sr(c, `r.querySelectorAll('.umx-order tr[data-go]').length`) === 2, 'the sheet shows the running order');
+      await sr(c, `r.querySelector('.umx-notes-ta').value = 'Open with the loop.\\n\\n- spec\\n- code & review'`);
+      await reloading(c, () => press(c, 'notesSave'));
+      check(/<aside class="notes">[\s\S]*Open with the loop\.[\s\S]*<li>code &amp; review<\/li>[\s\S]*<\/aside>/.test(read()), 'speaker notes written as <aside class="notes">');
+      check(await sr(c, `r.querySelector('.umx-notes-ta').value`) === 'Open with the loop.\n\n- spec\n- code & review', '…and read back the same');
+      await reloading(c, () => press(c, 'timer', 'true'));
+      check(/id="schedule-timer"/.test(read()), 'the timer goes in');
+      await reloading(c, () => press(c, 'timer', 'false'));
+      check(!/schedule-timer/.test(read()), '…and comes out again, comment and all');
+      check(await misses(c) === 0, 'the file still aligns');
+    },
+
+    // Settings: a deck without the notes plugin gets it from the vendored reveal.
+    async speaker(c) {
+      reset();
+      fs.writeFileSync(deckFile, read()
+        .replace(/<!-- Speaker view[\s\S]*?-->\s*<script src="[^"]*notes\.js"><\/script>\s*/, '')
+        .replace(/\s*plugins: \[ RevealNotes \],/, ''));
+      check(!/notes\.js|RevealNotes/.test(read()), 'the fixture starts without the speaker view');
+      await open(c, 1, ',');
+      await srWait(c, `r.querySelector('.umx-sheet [data-set="speakerOn"]')`, { tries: 50 });
+      await reloading(c, () => press(c, 'speakerOn'));
+      check(/<script src="\.\.\/\.\.\/shared\/vendor\/reveal\/reveal\.js"><\/script>\s*<!-- Speaker view[\s\S]*?-->\s*<script src="\.\.\/\.\.\/shared\/vendor\/reveal\/notes\.js"><\/script>/.test(read()), 'notes.js goes in beside reveal.js, from shared/vendor/reveal/');
+      check(/plugins:\s*\[\s*RevealNotes\s*\]/.test(read()), '…and RevealNotes into plugins');
+      await waitFor(c, `typeof RevealNotes !== 'undefined' && Reveal.hasPlugin('notes')`, { tries: 50 });
+      check(await ev(c, `Reveal.hasPlugin('notes')`), 'the reloaded deck has the notes plugin');
+      check(await misses(c) === 0, 'the file still aligns');
+    },
+
+    // Backup: the slide moves behind the outro, uncounted — and back.
+    async backup(c) {
+      reset();
+      await open(c, 3, ',');
+      await sheetUp(c);
+      const total = await ev(c, `Reveal.getTotalSlides()`);
+      await reloading(c, () => press(c, 'skip', 'uncounted'));
+      const src = read();
+      check(/<section data-visibility="uncounted">\s*<h2>Doomed slide/.test(src), 'data-visibility="uncounted" written on the section');
+      check(src.indexOf('slide-outro') < src.indexOf('Doomed slide'), 'the slide moved behind the outro');
+      check(await ev(c, `Reveal.getTotalSlides()`) === total - 1, 'the talk counts one slide fewer');
+      check(await ev(c, `Reveal.getSlides().pop().classList.contains('slide-outro')`), 'the outro is still the last counted slide');
+      check(await ev(c, `Reveal.getIndices().h`) === 5, 'lands on the backup');
+      check(await misses(c) === 0, 'the file still aligns');
+      check(JSON.stringify(await ev(c, `Reveal.getConfig().slideNumber(Reveal.getCurrentSlide())`)) === '["6 · backup"]', 'the speaker-view number says backup');
+      await sheetUp(c);
+      await reloading(c, () => press(c, 'skip', ''));
+      const back = read();
+      check(!back.includes('data-visibility') && back.indexOf('Doomed slide') < back.indexOf('slide-outro'), 'Shown moves it back in front of the outro');
+      await ev(c, `Reveal.slide(0)`);
+      await sleep(600);
+      await sheetUp(c);
+      const was = read();   // the title card cannot be a backup
+      await press(c, 'skip', 'uncounted');
+      await sleep(1200);
+      check(read() === was, 'the title card cannot be a backup');
+    },
+
+    // Reveal's own features, switched on by the runtime: the speaker view's
+    // number and pacing, zoom, kiosk — and the sheet's toggles for them.
+    async present(c) {
+      reset();
+      fs.writeFileSync(deckFile, read()
+        .replace('<body', '<body data-presentation-start="09:00"')
+        .replace('<section id="intro">', '<section id="intro" data-duration="10">')
+        .replace(/<section>(\s*<h2>Doomed slide)/, '<section data-duration="5">$1'));
+      await open(c, 1, null);
+      const t = await ev(c, `Reveal.getSlides().map(s => s.getAttribute('data-timing'))`);
+      check(JSON.stringify(t) === JSON.stringify([null, '300', '300', '75', '75', '75', '75']), 'block minutes are shared out as data-timing', JSON.stringify(t));
+      check(await ev(c, `Reveal.getConfig().defaultTiming === 0`), 'the speaker view is told to pace');
+      check(!read().includes('data-timing'), '…without touching the file');
+      check(await ev(c, `Reveal.getConfig().showSlideNumber === 'speaker' && getComputedStyle(document.querySelector('.slide-number')).display === 'none'`), 'the room sees no slide number');
+      // The sheet still says what the markup says.
+      await key(c, ',');
+      await sheetUp(c);
+      check(await sr(c, `r.querySelector('.umx-sheet [data-set="slideNumber"][data-val="false"]').classList.contains('on')`), 'the settings sheet shows the markup’s slide number (off)');
+      // Zoom: Alt+click in, Esc out — without opening the overview; held off while reviewing.
+      await ev(c, `window.umageRedline.close()`);
+      await sleep(400);
+      await waitFor(c, `Reveal.hasPlugin('zoom')`, { tries: 50 });
+      check(await ev(c, `Reveal.hasPlugin('zoom')`), 'the zoom plugin is loaded without the deck naming it');
+      const altClick = async () => { for (const type of ['mousePressed', 'mouseReleased']) await c.send('Input.dispatchMouseEvent', { type, x: 700, y: 400, button: 'left', clickCount: 1, modifiers: 1 }); };
+      await altClick();
+      await sleep(300);
+      check(await ev(c, `document.documentElement.classList.contains('zoomed')`), 'Alt+click zooms');
+      await key(c, 'Escape');
+      await sleep(400);
+      check(await ev(c, `!document.documentElement.classList.contains('zoomed') && !Reveal.isOverview()`), 'Esc zooms out and does not open the overview');
+      await ev(c, `window.umageRedline.open()`);
+      await sleep(300);
+      await altClick();
+      await sleep(300);
+      check(await ev(c, `!document.documentElement.classList.contains('zoomed')`), 'Alt+click does not zoom while Redline is open');
+      // The speaker window's frames show the number.
+      await c.send('Page.navigate', { url: `${origin}/${DECK}/?receiver#/2` });
+      await sleep(600);
+      await ready(c);
+      await sleep(500);
+      check(await ev(c, `document.documentElement.classList.contains('speaker-frame') && getComputedStyle(document.querySelector('.slide-number')).display === 'block'`), 'the speaker window’s frame shows the number');
+      check((await ev(c, `document.querySelector('.slide-number').textContent`)).replace(/\s/g, '') === '3/6', 'in the review numbering, over the talk', await ev(c, `document.querySelector('.slide-number').textContent`));
+      // Arrows, progress bar and slide number: the sheet's toggles show on screen.
+      await open(c, 2, ',');
+      await sheetUp(c);
+      const shown = sel => ev(c, `(() => { const e = document.querySelector('.reveal ${sel}'); return !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0; })()`);
+      check(!await shown('.controls') && !await shown('.progress') && !await shown('.slide-number'), 'off in the markup, none of the three shows');
+      for (const set of ['controls', 'progress', 'slideNumber']) { await sheetUp(c); await reloading(c, () => press(c, set, 'true')); }
+      check(/controls:\s*true/.test(read()) && /progress:\s*true/.test(read()) && /slideNumber:\s*true/.test(read()), 'the toggles write the markup');
+      await ev(c, `window.umageRedline.close()`);
+      await sleep(600);
+      check(await shown('.controls .navigate-right'), 'Arrows on shows the arrows');
+      check(await shown('.progress'), 'Progress bar on shows the bar');
+      check(await shown('.slide-number') && (await ev(c, `document.querySelector('.slide-number').textContent`)).replace(/\s/g, '') === '3/6', 'Slide number on shows it to the room, in the review numbering', await ev(c, `document.querySelector('.slide-number').textContent`));
+      check(await ev(c, `(() => { const a = document.querySelector('.controls .navigate-left').getBoundingClientRect(), n = document.querySelector('.slide-number').getBoundingClientRect(); return n.right <= a.left || n.bottom <= a.top; })()`), 'the number does not sit on the arrows');
+      // Kiosk: data-kiosk advances on its own, holds while Redline is open, and
+      // goes round past the backups. The setting writes the attribute.
+      reset();
+      const outroAt = read().indexOf('    <section class="slide-outro"');
+      const endOutro = read().indexOf('</section>', outroAt) + '</section>'.length;
+      fs.writeFileSync(deckFile, read().slice(0, endOutro) + '\n\n    <section data-visibility="uncounted"><h2>Backup</h2></section>' + read().slice(endOutro));
+      fs.writeFileSync(deckFile, read().replace(/(<html\b[^>]*)>/, '$1 data-kiosk="1">'));
+      await open(c, 0, null);
+      check(await ev(c, `Reveal.getConfig().autoSlide === 1000 && Reveal.getConfig().loop`), 'data-kiosk sets autoSlide and loop');
+      await sleep(2600);
+      check(await ev(c, `Reveal.getIndices().h >= 2`), 'the deck advances by itself', await ev(c, `Reveal.getIndices().h`));
+      await ev(c, `Reveal.slide(5)`);
+      await sleep(1800);
+      check(await ev(c, `Reveal.getIndices().h <= 1`), 'from the outro it goes round, past the backup', await ev(c, `Reveal.getIndices().h`));
+      await key(c, ',');
+      await sheetUp(c);
+      const h0 = await ev(c, `Reveal.getIndices().h`);
+      await sleep(2500);
+      check(await ev(c, `Reveal.getIndices().h`) === h0, 'it holds still while Redline is open');
+      await reloading(c, () => setInput(c, 'kiosk', ''));
+      check(!read().includes('data-kiosk'), 'emptying the Kiosk setting removes data-kiosk');
+    },
+
+    // Settings: the theme writes data-brand AND the one <link>, and undoes both.
+    async brand(c) {
+      reset();
+      // A second theme, made the way a project makes one: a copy of the default, changed.
+      const themes = path.join(dir, 'shared', 'themes');
+      fs.rmSync(path.join(themes, 'alt'), { recursive: true, force: true });
+      copyDir(path.join(themes, 'default'), path.join(themes, 'alt'));
+      const altCss = path.join(themes, 'alt', 'theme.css');
+      fs.writeFileSync(altCss, fs.readFileSync(altCss, 'utf8')
+        .replace('THEME: Default —', 'THEME: Alt —')
+        .replace(/--font-sans: "IBM Plex Sans"/, '--font-sans: "Georgia"'));
+      const was = read();
+      await open(c, 2, ',');
+      await srWait(c, `r.querySelector('.umx-sheet [data-set="brand"][data-val="alt"]')`, { tries: 50 });
+      check(await sr(c, `!!r.querySelector('.umx-sheet [data-set="brand"][data-val="default"].on')`), 'the sheet lists the themes, the default on');
+      await reloading(c, () => press(c, 'brand', 'alt'));
+      check(/<html[^>]*\sdata-brand="alt"/.test(read()), 'data-brand="alt" goes on <html>');
+      check(/shared\/styles\.css">\s*<link rel="stylesheet" href="(\.\.\/)+shared\/themes\/alt\/theme\.css">/.test(read()), '…and its stylesheet right after styles.css');
+      check(/Georgia/.test(await ev(c, `getComputedStyle(document.documentElement).getPropertyValue('--font-sans')`)), 'the theme applies (Georgia)');
+      check(/themes\/alt\/mark-/.test(await ev(c, `getComputedStyle(document.querySelector('.reveal .slides'), '::after').backgroundImage`)), 'the corner mark is the theme’s own picture');
+      check(await misses(c) === 0, 'the file still aligns');
+      await srWait(c, `r.querySelector('.umx-sheet [data-set="brand"][data-val="default"]')`, { tries: 50 });
+      await reloading(c, () => press(c, 'brand', 'default'));
+      check(read() === was, 'back to the default leaves the file exactly as it was');
+      fs.rmSync(path.join(themes, 'alt'), { recursive: true, force: true });
+    },
+
+    // Settings: the format writes data-format, the deck becomes stacked A4
+    // pages, + Slide offers the page layouts, and back to a deck is byte-identical.
+    async format(c) {
+      reset();
+      const was = read();
+      await open(c, 1, '+');
+      await srWait(c, `r.querySelectorAll('.umx-modal[data-kind=add] .umx-row[data-i]').length > 3`, { tries: 50 });
+      await type(c, 'page-article');
+      await sleep(300);
+      check(await sr(c, `r.querySelectorAll('.umx-modal[data-kind=add] .umx-row[data-i]').length`) === 0, 'a 16:9 deck is not offered page layouts');
+      await key(c, 'Escape');
+      await open(c, 1, ',');
+      await srWait(c, `r.querySelector('.umx-sheet [data-set="format"]')`, { tries: 50 });
+      check(await sr(c, `r.querySelector('.umx-sheet [data-set="format"]').value`) === 'deck', 'the sheet shows the deck format');
+      await reloading(c, () => setInput(c, 'format', 'a4'));
+      check(/<html[^>]*\sdata-format="a4"/.test(read()), 'data-format="a4" goes on <html>');
+      const st = await ev(c, `(() => { const s = Reveal.getSlides(); return {
+        paged: document.documentElement.classList.contains('paged-pages'), h: Reveal.getConfig().height,
+        ys: new Set(s.map(x => Math.round(x.getBoundingClientRect().top))).size, n: s.length,
+        folios: document.querySelectorAll('.page-folio').length }; })()`);
+      check(st.paged && st.h === 1810, 'the deck reloads as A4 pages', JSON.stringify(st));
+      check(st.ys === st.n, 'every page is laid out, one below the other', JSON.stringify(st));
+      check(st.folios === st.n - 2, 'every page but the two anchors carries a folio', JSON.stringify(st));
+      check(await misses(c) === 0, 'the file still aligns');
+      // Notes on a page further down are keyed to THAT page.
+      await ev(c, `window.umageRedline.close()`);
+      await ev(c, `Reveal.slide(2)`);
+      await sleep(600);
+      check(await ev(c, `Reveal.getIndices().h`) === 2, 'navigating keeps Reveal on the page scrolled to');
+      check(await ev(c, `window.umageRedline.page()`) === `/${DECK}#slide-3`, 'notes on page 3 are keyed to page 3', await ev(c, `window.umageRedline.page()`));
+      await key(c, '+');
+      await srWait(c, `r.querySelectorAll('.umx-modal[data-kind=add] .umx-row[data-i]').length > 3`, { tries: 50 });
+      check(/^page-/.test(await sr(c, `(r.querySelector('.umx-modal[data-kind=add] .umx-row[data-i] b') || {}).textContent || ''`)), '+ Slide lists the page layouts first');
+      await key(c, 'Escape');
+      await open(c, 1, ',');
+      await srWait(c, `r.querySelector('.umx-sheet [data-set="format"]')`, { tries: 50 });
+      await reloading(c, () => setInput(c, 'format', 'deck'));
+      check(read() === was, 'back to a presentation leaves the file exactly as it was');
+      check(!await ev(c, `document.documentElement.classList.contains('paged')`), 'and the deck is a deck again');
+    },
+
+    // D: every deck, minus the ignore list; hide writes the list; picking one goes there.
+    async switcher(c) {
+      reset();
+      await open(c, 1, 'd');
+      await srWait(c, `r.querySelectorAll('.umx-modal[data-kind=decks] .umx-row[data-i]').length >= 2`, { tries: 30 });
+      const rows = await sr(c, `[...r.querySelectorAll('.umx-modal .umx-row small')].map(x => x.textContent)`);
+      check(rows.some(r => r.includes('other-deck')) && rows.some(r => r.includes('fixture-deck')), 'lists both decks', rows.join(' · '));
+      check(!rows.some(r => /shared|tools|screenshots/.test(r)), 'leaves out ignored folders and galleries');
+      await type(c, 'fixture');
+      await sleep(300);
+      await sr(c, `r.querySelector('.umx-modal .umx-row button[data-hide]').click()`);
+      await sleep(800);
+      const ignore = JSON.parse(fs.readFileSync(path.join(dir, 'switcher-ignore.json'), 'utf8'));
+      check(ignore.some(p => p.startsWith(DECK)), 'hide appends to switcher-ignore.json', JSON.stringify(ignore));
+      await sr(c, `(() => { const i = r.querySelector('.umx-modal input'); i.value = 'other'; i.dispatchEvent(new Event('input')); i.focus(); })()`);
+      await sleep(300);
+      await key(c, 'Enter');
+      await sleep(1200);
+      await ready(c);
+      check(/^\/other-deck\/(index\.html)?$/.test(await ev(c, `location.pathname`)), 'navigates to the picked deck', await ev(c, `location.pathname`));
+    },
+
+    // The bar's live checks, and Preview.
+    async flags(c) {
+      reset();
+      await open(c, 1, 'e');
+      await ev(c, `(() => { const d = document.createElement('div'); d.id = '__tall'; d.style.height = '900px'; Reveal.getCurrentSlide().appendChild(d); })()`);
+      await sleep(1400);
+      check(await sr(c, `/px/.test(r.querySelector('.bar button[data-ext="umage-fold"]')?.textContent || '')`), 'flags content past the fold');
+      await ev(c, `document.getElementById('__tall').remove()`);
+      await sleep(1400);
+      check(await sr(c, `!r.querySelector('.bar button[data-ext="umage-fold"]')`), '…and clears when it fits again');
+      await ev(c, `window.__replays = 0; document.querySelector('.reveal').addEventListener('slidechanged', () => window.__replays++)`);
+      await sr(c, `r.querySelector('.bar button[data-ext="umage-deck"]').click()`);
+      await srWait(c, `r.querySelector('.xbar button[data-ext="umage-preview"]')`, { tries: 20 });
+      await sr(c, `r.querySelector('.xbar button[data-ext="umage-preview"]').click()`);
+      await sleep(900);
+      check(await ev(c, `window.__replays > 0 && !window.umageRedline.isOpen() && !document.documentElement.classList.contains('umage-reviewing')`), 'Preview steps the overlay aside and replays the slide');
+      if (await ev(c, `!!document.fullscreenElement`)) {
+        await ev(c, `document.exitFullscreen()`);
+        await sleep(700);
+        check(await ev(c, `window.umageRedline.isOpen()`), 'leaving full screen brings Redline back');
+      }
+    },
+
+    // A built fragment leaves with its slide: Reveal's `transition: all` once
+    // kept it visible 200ms after the rest of the slide had gone.
+    async leave(c) {
+      reset();
+      await c.send('Page.navigate', { url: `${origin}/_studio/hello` });
+      await sleep(300);
+      await c.send('Page.navigate', { url: `${origin}/${DECK}/?present#/1` });
+      await sleep(600);
+      await ready(c);
+      await ev(c, `(() => { const p = document.createElement('p'); p.className = 'fragment'; p.id = '__frag'; p.textContent = 'Built';
+        Reveal.getCurrentSlide().appendChild(p); Reveal.sync(); Reveal.nextFragment(); })()`);
+      await sleep(900);
+      check(await ev(c, `getComputedStyle(document.getElementById('__frag')).visibility === 'visible'`), 'the fragment is shown');
+      const after = await ev(c, `(async () => { Reveal.next(); await new Promise(r => setTimeout(r, 40));
+        return getComputedStyle(document.getElementById('__frag')).visibility; })()`);
+      check(after === 'hidden', 'a shown fragment is hidden with its slide, not 200ms later', after);
+    },
+
+    // The studio runs the Node tools: screenshots of this slide, and (--pdf) the PDF.
+    async jobs(c) {
+      reset();
+      await open(c, 1, ',');
+      await sheetUp(c);
+      await press(c, 'runShot');
+      check(await srWait(c, `r.querySelector('.umx-sheet-job a')`, { tries: 300 }), 'the Screenshots job finishes with an open link');
+      const shots = path.join(dir, DECK, 'screenshots');
+      check(['02-dark.png', '02-light.png', 'index.html'].every(f => fs.existsSync(path.join(shots, f))), 'this slide on both surfaces, plus the gallery',
+        fs.existsSync(shots) ? fs.readdirSync(shots).join(', ') : 'no folder');
+      check(await sr(c, `r.querySelector('.umx-sheet-job a').getAttribute('href')`) === `/${DECK}/screenshots/index.html`, 'the link opens the gallery');
+      check(await sr(c, `!!r.querySelector('.umx-sheet:not([hidden])')`), 'the page did not reload under it');
+      if (!flag('pdf')) return;
+      await press(c, 'runPdf');
+      check(await srWait(c, `/PDF ready/.test((r.querySelector('.umx-sheet-job') || {}).textContent || '')`, { tries: 600 }), 'the PDF job finishes');
+      check(fs.existsSync(path.join(dir, DECK, 'fixture-deck.pdf')), 'the PDF is next to the deck');
+    },
+  };
+}
+
+/* Every deck in the real repo, read-only: elements as parsed pair one to one with source start tags. */
+async function alignSweep() {
+  const REPO = SWEEP;
+  const own = await serveStatic(REPO);
+  const pages = [];
+  let ignore = [];
+  try { ignore = JSON.parse(fs.readFileSync(path.join(REPO, 'switcher-ignore.json'), 'utf8')); } catch (e) { /* none */ }
+  (function walk(rel) {
+    for (const e of fs.readdirSync(path.join(REPO, rel || '.'), { withFileTypes: true })) {
+      if (e.name.startsWith('.') || ['node_modules', 'package', 'screenshots'].includes(e.name)) continue;
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) { if (!['shared', 'tools', 'docs', 'print-templates', 'test', 'bin', 'skills'].includes(r)) walk(r); }
+      else if (/\.html$/.test(e.name) && rel && !ignore.some(p => p.endsWith('/') ? r.startsWith(p) : r === p)) {
+        if (/shared\/scripts\.js/.test(fs.readFileSync(path.join(REPO, r), 'utf8'))) pages.push(r);
+      }
+    }
+  })('');
+  try {
+    await withChrome(own.origin + '/', async c => {
+      for (const p of pages) {
+        current = { name: 'align ' + p, checks: [], failed: false };
+        results.push(current);
+        try {
+          await c.send('Page.navigate', { url: `${own.origin}/${p}` });
+          await sleep(500);
+          if (!await waitFor(c, `typeof Reveal !== 'undefined' && Reveal.isReady() && !!window.umageReview`, { tries: 75 })) { check(false, 'deck became ready'); continue; }
+          const depth = p.split('/').length - 1;
+          const r = await ev(c, `(async () => {
+            const m = await import('${'../'.repeat(depth)}shared/redline/source.js');
+            const a = m.align(await (await fetch(location.pathname, { cache: 'no-store' })).text());
+            if (!a) return null;
+            let wrong = 0;
+            for (const [el, k] of a.map) if (a.tokens[k].name !== el.localName.toLowerCase()) wrong++;
+            return { els: window.umageReview.srcEls.length, miss: a.miss, wrong };
+          })()`);
+          check(r && r.miss === 0 && r.wrong === 0, `${r ? r.els : '?'} elements line up with the source`, JSON.stringify(r));
+        } catch (err) { check(false, 'threw', err.message); }
+      }
+    }, { width: 1400, height: 800 });
+  } finally { await own.close(); }
+}
+
+// ---------------------------------------------------------------- run
+async function main() {
+  const found = findRedline();
+  if (!found.file) {
+    console.error(`The deck tools run in Redline, and no built Redline checkout was found (looked for ${found.tried.join(', ')}).\n`
+      + 'Clone github.com/umage-ai/redline beside this repo and build it (npm install && npm run build), or set REDLINE_DIR.');
+    process.exit(1);
+  }
+  const dir = buildScratch();
+  const studio = await startStudio(dir, 8700 + Math.floor(Math.random() * 200), [], found.dir);
+  const env = { dir, origin: studio.origin, redlineDir: found.dir, studioOutput: studio.output };
+  const all = groups(env);
+  const names = Object.keys(all).filter(n => !ONLY || ONLY.includes(n));
+  const t0 = Date.now();
+  try {
+    for (const n of ['cli', 'studio'].filter(x => names.includes(x))) {
+      current = { name: n, checks: [], failed: false }; results.push(current);
+      process.stdout.write(`  ${n}…`);
+      try { await all[n](); } catch (err) { check(false, 'threw', err.stack); }
+      process.stdout.write(current.failed ? ' FAIL\n' : ' ok\n');
+    }
+    const browserGroups = names.filter(n => n !== 'studio' && n !== 'cli');
+    if (browserGroups.length) {
+      await withChrome(env.origin + '/', async c => {
+        await c.send('Page.enable');
+        for (const n of browserGroups) {
+          current = { name: n, checks: [], failed: false }; results.push(current);
+          process.stdout.write(`  ${n}…`);
+          try { await all[n](c); } catch (err) { check(false, 'threw', err.message); }
+          process.stdout.write(current.failed ? ' FAIL\n' : ' ok\n');
+        }
+      }, { width: 1600, height: 900 });
+    }
+    if ((!ONLY || ONLY.includes('align')) && !flag('quick')) { process.stdout.write('  align (every deck in the repo)…\n'); await alignSweep(); }
+  } finally {
+    await studio.stop();
+    if (!flag('keep')) try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch (e) { console.warn('could not remove', dir, e.code); }
+    else console.log('scratch repo kept at', dir);
+  }
+
+  let fails = 0, passes = 0;
+  for (const g of results) {
+    const real = g.checks.filter(x => x.what);
+    passes += real.filter(x => x.ok).length;
+    const bad = real.filter(x => !x.ok);
+    fails += bad.length;
+    if (bad.length) {
+      console.log(`\n✗ ${g.name}`);
+      for (const x of bad) console.log(`    ✗ ${x.what}${x.detail !== undefined ? ` — ${String(x.detail).slice(0, 400)}` : ''}`);
+    }
+  }
+  console.log(`\n${passes} passed, ${fails} failed · ${results.length} groups · ${Math.round((Date.now() - t0) / 1000)}s`);
+  process.exit(fails ? 1 : 0);
+}
+
+main().catch(err => { console.error(err); process.exit(1); });

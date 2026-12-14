@@ -1,0 +1,60 @@
+# Changelog
+
+## 0.1.0 — unreleased
+
+The deck system umage.ai has used for its client presentations since 2025,
+extracted into a tool anyone can install.
+
+- `decks init` / `decks update`: the runtime vendored into `shared/`, with a
+  manifest so an update replaces exactly the tool's files and keeps yours.
+- `decks new`, `studio`, `pdf`, `package`, `shoot`, `present`, `check`,
+  `library`, `report`.
+- The studio carries Redline (`@umage.ai/redline`) with the deck tools as its
+  extension: + Slide, Settings, deck switcher, preview, fold and draft flags — on a
+  **Deck** toolbar of their own (the way the Agent does it), so Redline's bar
+  carries only ▶ and Deck. ▶ (P) launches the presenting window.
+- Redline 0.11 and its agent toolbar (`@umage.ai/redline-agent` 0.2.3): Alt+Shift+A
+  in a deck runs Claude Code (or `decks.json` `"agent"`: another CLI, or
+  `false`) on the studio, told how decks work; *Apply notes* for every open
+  note (⚙ › Notes: the slide on screen only), *Apply all notes in this deck*
+  (More prompts) for this deck's.
+  A opens the Agent; + Slide moved to **+** to leave it free.
+- ▶ presents frameless by default (the viewer; a browser window without it).
+- From the presentations it came out of: wide-right two-col; the studio
+  serves byte ranges so a video can seek; the fold sweep measures a dimmed
+  rung against its own opacity.
+- Ten example partials instead of a 64-slide catalogue: `cover`, `outro`,
+  `catchphrase`, `section-divider`, `two-column`, `offerings`, `stat-row`,
+  `quote`, `page-article` and `card-point` show how a slide is built here;
+  `shared/docs/slides/INSPIRATION.md` describes the rest as ideas to build
+  per talk, with their CSS in the project-owned `shared/project.css`. The
+  theme's mark sits large on the cover and outro and small in the corner of
+  every other slide (`--mark-size`, `--mark-corner`); the logo title card,
+  the floating logo, the wordmark pen and the particle sky are gone.
+- A neutral default theme (IBM Plex Sans and Plex Mono, slate, one accent);
+  themes are folders.
+- `decks.json`: extra partial folders, a project template, project checks,
+  private names, the package README's sign-off.
+- Agent skills: `new-theme` (asks for your website, brand guidelines, old
+  presentations, logo and fonts; takes stock in `brand/BRAND.md`, assesses
+  the logo — vector, raster, worth tracing or not — and what content
+  exists, proposes a brief with the slides this brand needs, then builds a
+  theme, a project template and a sample deck), `new-presentation`, `add-slide`, `apply-review`; the guide in
+  `shared/docs/DECKS.md` and per-partial docs in `shared/docs/slides/`.
+- Frameless presenting (`decks present --frameless`, Settings → Mode): a
+  borderless native window exactly the chosen size, from Neutralinojs 6.11 as
+  per-platform optional dependencies (`@umage.ai/decks-viewer-<os>-<cpu>`),
+  `decks viewer install` as a cache fallback; without it, a Chrome or Edge
+  app window, and without those the default browser.
+- `TECHNIQUES.md` (the mechanics: the mark moving between slides, links that
+  survive into the PDF, sub-slides, builds) and an `INSPIRATION.md` on how
+  consultancies build decks and reports. Two worked examples, a corporate
+  deck in its own theme and an A4 report, in the repository's `examples/`
+  (not in the package; the guides link to them on GitHub).
+- `decks check` fails an `href="#id"` with no element of that id, and notes
+  `#/…` links that die in the PDF. `decks shoot` shoots backup slides
+  (`data-visibility="uncounted"`) too.
+- Print keeps each slide's on-screen padding instead of one house padding
+  for all (the shared cover printed 48px left of where it shows).
+- A built fragment leaves with its slide instead of lingering 200ms over
+  the next one.

@@ -1,0 +1,17 @@
+node_modules/
+# decks shoot output (with its gallery) and decks package output
+screenshots/
+**/screenshots/
+package/
+**/package/
+# Redline's review notes
+.redline/
+*.pdf
+.DS_Store
+Thumbs.db
+
+# the promo video's frames and output (npm run promo)
+promo/out/
+
+# the frameless viewer packages (node tools/build-viewer-packages.js)
+viewer/

@@ -1,0 +1,63 @@
+{
+  "name": "@umage.ai/decks",
+  "version": "0.1.0",
+  "description": "Presentations as plain HTML on reveal.js: a vendored design system, a local studio with live reload and in-deck review (Redline), PDF and offline-package export, and agent skills to build decks with.",
+  "license": "MIT",
+  "author": "umage.ai <morten@umage.ai>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/umage-ai/decks.git"
+  },
+  "homepage": "https://github.com/umage-ai/decks#readme",
+  "bugs": "https://github.com/umage-ai/decks/issues",
+  "keywords": [
+    "presentation",
+    "slides",
+    "reveal.js",
+    "deck",
+    "pdf",
+    "design-system",
+    "review",
+    "ai-agent",
+    "claude",
+    "agent-skills"
+  ],
+  "bin": {
+    "decks": "bin/decks.js"
+  },
+  "files": [
+    "bin/",
+    "shared/",
+    "tools/",
+    "skills/",
+    "docs/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node test/test.js",
+    "test:quick": "node test/test.js --quick",
+    "check": "node bin/decks.js check",
+    "promo": "node promo/record.mjs"
+  },
+  "dependencies": {
+    "@umage.ai/redline": "^0.11.3",
+    "@umage.ai/redline-agent": "^0.2.3"
+  },
+  "optionalDependencies": {
+    "@umage.ai/decks-viewer-darwin-arm64": "6.11.0",
+    "@umage.ai/decks-viewer-darwin-x64": "6.11.0",
+    "@umage.ai/decks-viewer-linux-arm64": "6.11.0",
+    "@umage.ai/decks-viewer-linux-x64": "6.11.0",
+    "@umage.ai/decks-viewer-win32-x64": "6.11.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}

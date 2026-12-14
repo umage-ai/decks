@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<!--
+  EXAMPLE: a classic corporate / advisory deck
+  =============================================
+  INSPIRATION, NOT A TEMPLATE. This deck shows what a theme plus a deck's own
+  layout CSS can look like when the brief is "classic consultancy": paper,
+  navy, one accent, action titles, sources on every page. Read it to learn
+  the moves, then build the deck your talk needs. Every choice below is
+  open: where the logo sits, the slide order, how the agenda is structured,
+  whether titles are sentences, the serif, the tracker. Do not copy it
+  wholesale into a project, and do not paste its client or its numbers;
+  everything in it is invented (Fabrikam Freight and Northwind Partners are
+  fictional).
+
+  THE PIECES
+    theme/theme.css                   the identity: palette on both surfaces,
+                                      Source Sans 3, the mark, the knobs.
+                                      Linked directly, without data-brand:
+                                      in a project it would be
+                                      shared/themes/corporate/ plus
+                                      data-brand="corporate" (DECKS.md, Themes)
+    corporate.css                     this deck's layouts, all colours via
+                                      tokens, scoped under data-example
+                                      (in a project: shared/project.css)
+
+  THE MECHANICS SHOWN, AND WHERE (slide numbers as the review notes count)
+    1 -> 2   Reveal auto-animate: data-auto-animate on both sections and the
+             same data-id="cx-mark" on the mark element. It glides from the
+             title panel into the top-right corner, to the exact spot where
+             the theme's corner mark (the runtime's, CSS only) takes over
+             from slide 3. (The runtime drops its own slide fade between two
+             auto-animated slides, so the glide plays on a slide already there.)
+    2        data-mark="off": the slide draws its own mark in the corner, so
+             the runtime's is switched off there to avoid a double.
+    2        Agenda rows are real links, href="#summary" (NEVER "#/summary":
+             only the bare form survives into the PDF). Each content slide's
+             tracker (top left) links the same way.
+    1        A dark island: data-theme="dark" on the title's navy panel.
+    3, 5     data-count-to counters, on a <span> holding only the digits.
+    3-10     .auto-reveal staged builds; header furniture never animates.
+             data-auto-reveal-delay per element, 200ms lead-in.
+    4, 7, A1 Reveal fragments (click to build): the gap to the median on 4,
+             the "start here" outline on 7, the data sources on A1.
+    5        A "Preliminary" sticker.
+    9        .auto-reveal--still on the rotated milestone diamonds (the rise
+             would undo their rotate(45deg)).
+    every    Page numbers from a CSS counter (never stale); backups carry
+             data-page="A1" instead.
+    3,4,5,10 Speaker notes, <aside class="notes"> (S opens the speaker view).
+    11       The closing slide: the runtime's .slide-outro, re-dressed.
+    A1-A3    The appendix: one vertical stack (a <section> of <section>s),
+             and B1 after it — all backups, data-visibility="uncounted",
+             behind the closing slide.
+
+  (Never write a literal comment opener or closer inside this block.)
+-->
+<html lang="en" data-theme="light" data-example="corporate">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fabrikam Freight — Network and cost transformation</title>
+
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%230b1f3a' fill-rule='evenodd' d='M8 0h84a8 8 0 0 1 8 8v84a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8V8a8 8 0 0 1 8-8Z M20 60v20h13V60Z M43.5 46v34h13V46Z M67 32v48h13V32Z'/%3E%3C/svg%3E">
+
+  <link rel="stylesheet" href="../../shared/vendor/reveal/reveal.css">
+  <link rel="stylesheet" href="../../shared/vendor/reveal/black.css" id="theme">
+  <link rel="stylesheet" href="../../shared/styles.css">
+  <link rel="stylesheet" href="theme/theme.css">
+  <link rel="stylesheet" href="corporate.css">
+</head>
+<body>
+
+<!-- Harvey balls, drawn once and used by reference (<use href="#hb3">).
+     Outside .reveal, so the review tools' slide alignment never sees it. -->
+<svg width="0" height="0" aria-hidden="true" focusable="false" class="cx-defs">
+  <symbol id="hb0" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+  <symbol id="hb1" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 10V1.5A8.5 8.5 0 0 1 18.5 10Z" fill="currentColor"/></symbol>
+  <symbol id="hb2" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 10V1.5A8.5 8.5 0 0 1 10 18.5Z" fill="currentColor"/></symbol>
+  <symbol id="hb3" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 10V1.5A8.5 8.5 0 1 1 1.5 10Z" fill="currentColor"/></symbol>
+  <symbol id="hb4" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9.25" fill="currentColor"/></symbol>
+</svg>
+
+<div class="reveal">
+  <div class="slides">
+
+    <!-- SLIDES:START -->
+
+    <!-- 1 · Title. Text left, the mark large on a navy panel right (a dark
+         island). data-auto-animate + data-id="cx-mark" pair it with slide 2. -->
+    <section class="slide-cover cx-cover" data-auto-animate data-auto-animate-duration="0.9" data-transition="fade">
+      <div class="cx-cover-text">
+        <p class="cx-cover-client">Fabrikam Freight &middot; Steering committee</p>
+        <h1>Network and cost transformation</h1>
+        <p class="cx-cover-sub">Phase 1 diagnostic: findings, options and a recommended way forward</p>
+        <div class="cx-cover-rule"></div>
+        <p class="cx-cover-meta">11 November 2026 &middot; Head office, Board room 2</p>
+      </div>
+      <div class="cx-cover-band">
+        <b>Confidential &mdash; draft for discussion</b>
+        <span>Northwind Partners</span>
+      </div>
+      <div class="cx-cover-panel" data-theme="dark">
+        <div class="cx-mark cx-mark--hero" data-id="cx-mark" role="img" aria-label="Northwind Partners"></div>
+        <p class="cx-cover-firm">Northwind Partners</p>
+      </div>
+      <aside class="notes">
+        Thank the committee. Frame: this is the end of the six-week diagnostic, and we need three decisions today (slide 10). Everything is draft until the committee agrees the baseline.
+      </aside>
+    </section>
+
+    <!-- 2 · Agenda. The mark arrives in the corner by auto-animate; the
+         runtime's own corner mark is off here (data-mark="off") and takes
+         over at the same spot from slide 3. Rows are real #id links. -->
+    <section class="cx" id="agenda" data-auto-animate data-auto-animate-duration="0.9" data-mark="off" data-transition="fade">
+      <div class="cx-mark cx-mark--corner" data-id="cx-mark" role="img" aria-label="Northwind Partners"></div>
+      <nav class="cx-track" aria-label="Sections">
+        <a href="#summary">Summary</a><a href="#diagnostic">Diagnostic</a><a href="#options">Options</a><a href="#plan">Plan</a><a href="#appendix">Appendix</a>
+      </nav>
+      <h2 class="cx-title">Agenda</h2>
+      <div class="cx-body cx-agenda">
+        <a href="#summary" class="auto-reveal" data-auto-reveal-delay="700"><span class="cx-agenda-num">01</span><span class="cx-agenda-name">Executive summary</span><span class="cx-agenda-desc">The answer, and the three reasons behind it</span><span class="cx-agenda-page">p. 3</span></a>
+        <a href="#diagnostic" class="auto-reveal" data-auto-reveal-delay="880"><span class="cx-agenda-num">02</span><span class="cx-agenda-name">Diagnostic</span><span class="cx-agenda-desc">Where the &euro;310m goes, and how it compares</span><span class="cx-agenda-page">p. 4</span></a>
+        <a href="#options" class="auto-reveal" data-auto-reveal-delay="1060"><span class="cx-agenda-num">03</span><span class="cx-agenda-name">Options</span><span class="cx-agenda-desc">Four levers, nine initiatives, one recommendation</span><span class="cx-agenda-page">p. 6</span></a>
+        <a href="#plan" class="auto-reveal" data-auto-reveal-delay="1240"><span class="cx-agenda-num">04</span><span class="cx-agenda-name">Plan</span><span class="cx-agenda-desc">Roadmap, savings ramp and next steps</span><span class="cx-agenda-page">p. 8</span></a>
+        <a href="#appendix" class="cx-agenda--back auto-reveal" data-auto-reveal-delay="1420"><span class="cx-agenda-num">A</span><span class="cx-agenda-name">Appendix</span><span class="cx-agenda-desc">Methodology, peer set, assumptions</span><span class="cx-agenda-page">A1</span></a>
+      </div>
+      <footer class="cx-foot">
+        <p>Fabrikam Freight &middot; Network and cost transformation &middot; Phase 1</p>
+        <p class="cx-conf">Confidential &mdash; draft for discussion</p>
+        <span class="cx-page"></span>
+      </footer>
+    </section>
+
+    <!-- 3 · Executive summary: the answer first (the governing thought), then
+         the three reasons that hold it up. Counters on the three figures. -->
+    <section class="cx" id="summary" data-transition="fade">
+      <nav class="cx-track" aria-label="Sections">
+        <a href="#summary" class="is-on">Summary</a><a href="#diagnostic">Diagnostic</a><a href="#options">Options</a><a href="#plan">Plan</a><a href="#appendix">Appendix</a>
+      </nav>
+      <h2 class="cx-title">Fabrikam can take &euro;42m out of its &euro;310m cost base by 2028 without closing a single hub</h2>
+      <div class="cx-body">
+        <div class="cx-answer auto-reveal" data-auto-reveal-delay="200">
+          <p class="cx-label">The answer</p>
+          <p>Three levers &mdash; line-haul utilisation, hub productivity and procurement &mdash; close most of the gap to peers. Quick wins fund the first year; the network change follows a pilot.</p>
+        </div>
+        <div class="cx-why">
+          <div class="cx-why-item auto-reveal" data-auto-reveal-delay="520">
+            <div class="cx-why-num">&euro;<span data-count-to="19">19</span>m<small>/ yr</small></div>
+            <h3>Line-haul runs too empty</h3>
+            <ul>
+              <li>31% of kilometres run empty, against 22% at peers</li>
+              <li>Trailer fill averages 64%; the best corridor reaches 81%</li>
+            </ul>
+          </div>
+          <div class="cx-why-item auto-reveal" data-auto-reveal-delay="780">
+            <div class="cx-why-num">&euro;<span data-count-to="14">14</span>m<small>/ yr</small></div>
+            <h3>Two hubs work at 60% of the best</h3>
+            <ul>
+              <li>Parcels sorted per labour hour vary 1.7&times; across five hubs</li>
+              <li>Hub 4 handles transit volume a cross-dock could take</li>
+            </ul>
+          </div>
+          <div class="cx-why-item auto-reveal" data-auto-reveal-delay="1040">
+            <div class="cx-why-num">&euro;<span data-count-to="9">9</span>m<small>/ yr</small></div>
+            <h3>Contracts have not been tested since 2021</h3>
+            <ul>
+              <li>Fuel and maintenance were last tendered five years ago</li>
+              <li>Subcontractor rates differ by up to 18% for the same lane</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <footer class="cx-foot">
+        <p><b>Source:</b> Fabrikam FY2025 general ledger; telematics Jan&ndash;Sep 2026; Northwind peer benchmark (n=6). Run-rate savings, before one-off costs.</p>
+        <p class="cx-conf">Confidential</p>
+        <span class="cx-page"></span>
+      </footer>
+      <aside class="notes">
+        Lead with the answer. If anyone challenges the 42, the bridge is on slide 5 and the assumptions in the appendix (A3). Do not get pulled into hub closures: none of the case depends on one.
+      </aside>
+    </section>
+
+    <!-- 4 · Diagnostic opens. A bar chart with one highlighted bar; the gap
+         to the median is a fragment, so the speaker clicks it in. Bars
+         arrive left to right, Fabrikam last with a longer beat. -->
+    <section class="cx" id="diagnostic" data-transition="fade">
+      <nav class="cx-track" aria-label="Sections">
+        <a href="#summary">Summary</a><a href="#diagnostic" class="is-on">Diagnostic</a><a href="#options">Options</a><a href="#plan">Plan</a><a href="#appendix">Appendix</a>
+      </nav>
+      <h2 class="cx-title">Line-haul costs 23% more per shipment than the peer median &mdash; the largest single gap in the network</h2>
+      <div class="cx-body cx-split">
+        <div>
+          <p class="cx-label">Line-haul cost per shipment, &euro;, FY2025<sup>1</sup></p>
+          <svg class="cx-chart" viewBox="0 0 800 372" role="img" aria-label="Bar chart: line-haul cost per shipment. Peers A to F range from 38.2 to 52.0 euros; Fabrikam is 50.4, 23 percent above the peer median of 41.0.">
+            <line class="axis" x1="40" y1="330" x2="716" y2="330"/>
+            <g class="auto-reveal" data-auto-reveal-delay="200"><rect class="bar" x="60" y="139" width="64" height="191"/><text class="t-val t-in" x="92" y="179" text-anchor="middle">38.2</text><text x="92" y="356" text-anchor="middle">Peer A</text></g>
+            <g class="auto-reveal" data-auto-reveal-delay="320"><rect class="bar" x="156" y="132" width="64" height="198"/><text class="t-val t-in" x="188" y="172" text-anchor="middle">39.6</text><text x="188" y="356" text-anchor="middle">Peer B</text></g>
+            <g class="auto-reveal" data-auto-reveal-delay="440"><rect class="bar" x="252" y="127.5" width="64" height="202.5"/><text class="t-val t-in" x="284" y="167.5" text-anchor="middle">40.5</text><text x="284" y="356" text-anchor="middle">Peer C</text></g>
+            <g class="auto-reveal" data-auto-reveal-delay="560"><rect class="bar" x="348" y="122.5" width="64" height="207.5"/><text class="t-val t-in" x="380" y="162.5" text-anchor="middle">41.5</text><text x="380" y="356" text-anchor="middle">Peer D</text></g>
+            <g class="auto-reveal" data-auto-reveal-delay="680"><rect class="bar" x="444" y="106.5" width="64" height="223.5"/><text class="t-val t-in" x="476" y="146.5" text-anchor="middle">44.7</text><text x="476" y="356" text-anchor="middle">Peer E</text></g>
+            <g class="auto-reveal" data-auto-reveal-delay="800"><rect class="bar" x="636" y="70" width="64" height="260"/><text class="t-val t-in" x="668" y="110" text-anchor="middle">52.0</text><text x="668" y="356" text-anchor="middle">Peer F</text></g>
+            <g class="auto-reveal" data-auto-reveal-delay="1100"><rect class="bar bar--key" x="540" y="78" width="64" height="252"/><text class="t-val t-on" x="572" y="118" text-anchor="middle">50.4</text><text class="t-key" x="572" y="356" text-anchor="middle">Fabrikam</text></g>
+            <g class="fragment">
+              <line class="ref" x1="44" y1="125" x2="712" y2="125"/>
+              <text class="t-note" x="716" y="121">Peer</text>
+              <text class="t-note" x="716" y="137">median 41.0</text>
+              <path class="gap" d="M614 125H626M620 125V78M614 78H626"/>
+              <text class="t-key" x="572" y="64" text-anchor="middle">+23% vs median</text>
+            </g>
+          </svg>
+        </div>
+        <aside class="cx-callout auto-reveal" data-auto-reveal-delay="1400">
+          <p class="cx-label">Key takeaway</p>
+          <p class="cx-callout-lead">Closing half the gap to the median is worth &euro;19m a year.</p>
+          <ul>
+            <li><span>Empty running, km</span><b>31% vs 22%</b></li>
+            <li><span>Average trailer fill</span><b>64% vs 78%</b></li>
+            <li><span>Subcontracted share</span><b>48% vs 35%</b></li>
+          </ul>
+        </aside>
+      </div>
+      <footer class="cx-foot">
+        <p><b>Source:</b> Fabrikam FY2025 general ledger; Northwind peer benchmark, six European road-freight operators (see A2). <sup>1</sup> Line-haul only: excludes first and last mile and hub handling.</p>
+        <p class="cx-conf">Confidential</p>
+        <span class="cx-page"></span>
+      </footer>
+      <aside class="notes">
+        Let the bars land, then click: the median line and the 23% gap arrive on the click. Peer F is the outlier above us &mdash; a single-country operator with a mountain network; it does not change the median.
+      </aside>
+    </section>
+
+    <!-- 5 · The bridge: a waterfall in SVG (geometry in attributes, paint
+         from corporate.css), a "Preliminary" sticker, two counters. -->
+    <section class="cx" id="bridge" data-transition="fade">
+      <nav class="cx-track" aria-label="Sections">
+        <a href="#summary">Summary</a><a href="#diagnostic" class="is-on">Diagnostic</a><a href="#options">Options</a><a href="#plan">Plan</a><a href="#appendix">Appendix</a>
+      </nav>
+      <h2 class="cx-title cx-title--sticker">&euro;42m of savings more than absorbs inflation: the 2028 cost base lands at &euro;280m</h2>
+      <div class="cx-sticker">Preliminary</div>
+      <div class="cx-body cx-split">
+        <div>
+          <p class="cx-label">Addressable cost base, &euro;m, 2025 to 2028 run-rate</p>
+          <svg class="cx-chart" viewBox="0 0 800 400" role="img" aria-label="Waterfall: 2025 cost base 310; inflation plus 12; line-haul minus 19; hubs minus 14; procurement minus 9; 2028 target 280.">
+            <line class="axis" x1="20" y1="350" x2="780" y2="350"/>
+            <g class="auto-reveal" data-auto-reveal-delay="200">
+              <rect class="bar bar--total" x="40" y="98" width="84" height="252"/>
+              <text class="t-val" x="82" y="88" text-anchor="middle">310</text>
+              <text x="82" y="376" text-anchor="middle">2025 base</text>
+            </g>
+            <g class="auto-reveal" data-auto-reveal-delay="380">
+              <line class="link" x1="124" y1="98" x2="168" y2="98"/>
+              <rect class="bar bar--up" x="168" y="54.8" width="84" height="43.2"/>
+              <text class="t-val" x="210" y="45" text-anchor="middle">+12</text>
+              <text x="210" y="376" text-anchor="middle">Inflation</text>
+              <text class="t-note" x="210" y="394" text-anchor="middle">3% a year</text>
+            </g>
+            <g class="auto-reveal" data-auto-reveal-delay="560">
+              <line class="link" x1="252" y1="54.8" x2="296" y2="54.8"/>
+              <rect class="bar bar--key" x="296" y="54.8" width="84" height="68.4"/>
+              <text class="t-val" x="338" y="143" text-anchor="middle">&minus;19</text>
+              <text x="338" y="376" text-anchor="middle">Line-haul</text>
+            </g>
+            <g class="auto-reveal" data-auto-reveal-delay="740">
+              <line class="link" x1="380" y1="123.2" x2="424" y2="123.2"/>
+              <rect class="bar bar--key" x="424" y="123.2" width="84" height="50.4"/>
+              <text class="t-val" x="466" y="193.6" text-anchor="middle">&minus;14</text>
+              <text x="466" y="376" text-anchor="middle">Hubs</text>
+            </g>
+            <g class="auto-reveal" data-auto-reveal-delay="920">
+              <line class="link" x1="508" y1="173.6" x2="552" y2="173.6"/>
+              <rect class="bar bar--key" x="552" y="173.6" width="84" height="32.4"/>
+              <text class="t-val" x="594" y="226" text-anchor="middle">&minus;9</text>
+              <text x="594" y="376" text-anchor="middle">Procurement</text>
+            </g>
+            <g class="auto-reveal" data-auto-reveal-delay="1100">
+              <line class="link" x1="636" y1="206" x2="680" y2="206"/>
+              <rect class="bar bar--total" x="680" y="206" width="84" height="144"/>
+              <text class="t-val" x="722" y="196" text-anchor="middle">280</text>
+              <text x="722" y="376" text-anchor="middle">2028 target</text>
+              <text class="t-note" x="722" y="394" text-anchor="middle">run-rate</text>
+            </g>
+            <g class="auto-reveal" data-auto-reveal-delay="1300">
+              <path class="gap" d="M296 40V30H636V40"/>
+              <text class="t-key" x="466" y="22" text-anchor="middle">&minus;&euro;42m savings</text>
+              <line class="break" x1="34" y1="334" x2="130" y2="322"/>
+              <line class="break" x1="674" y1="334" x2="770" y2="322"/>
+              <text class="t-note" x="20" y="394">Axis starts at &euro;240m</text>
+            </g>
+          </svg>
+        </div>
+        <div class="cx-kpis">
+          <div class="cx-kpi cx-kpi--key auto-reveal" data-auto-reveal-delay="1450">
+            <p class="cx-label">Gross savings, run-rate</p>
+            <div class="cx-kpi-num">&euro;<span data-count-to="42">42</span>m</div>
+            <p>Three levers, nine initiatives</p>
+          </div>
+          <div class="cx-kpi auto-reveal" data-auto-reveal-delay="1600">
+            <p class="cx-label">Net reduction vs 2025</p>
+            <div class="cx-kpi-num">&euro;<span data-count-to="30">30</span>m</div>
+            <p>After &euro;12m of inflation</p>
+          </div>
+          <div class="cx-kpi auto-reveal" data-auto-reveal-delay="1750">
+            <p class="cx-label">One-off cost to deliver</p>
+            <div class="cx-kpi-num">&euro;<span data-count-to="23">23</span>m</div>
+            <p>Payback in 14 months<sup>1</sup></p>
+          </div>
+        </div>
+      </div>
+      <footer class="cx-foot">
+        <p><b>Source:</b> Northwind analysis; Fabrikam FY2025 accounts. Preliminary: subject to the baseline sign-off (next steps, 3). <sup>1</sup> From the start of each initiative's run-rate; undiscounted.</p>
+        <p class="cx-conf">Confidential</p>
+        <span class="cx-page"></span>
+      </footer>
+      <aside class="notes">
+        The sticker is deliberate: Finance has not yet signed off the baseline. Walk left to right; pause on the bracket. Inflation is a planning assumption agreed with the CFO's office, 3% a year.
+      </aside>
+    </section>
+
+    <!-- 6 · Options: a comparison table with Harvey balls. Rows fade in whole
+         (border-collapse: separate in corporate.css). -->
+    <section class="cx" id="options" data-transition="fade">
+      <nav class="cx-track" aria-label="Sections">
+        <a href="#summary">Summary</a><a href="#diagnostic">Diagnostic</a><a href="#options" class="is-on">Options</a><a href="#plan">Plan</a><a href="#appendix">Appendix</a>
+      </nav>
+      <h2 class="cx-title">Route and load optimisation is the no-regret move; network redesign carries the most value</h2>
+      <div class="cx-body">
+        <table class="cx-table">
+          <thead>
+            <tr><th>Lever</th><th class="c">Value</th><th class="c">Speed to impact</th><th class="c">Ease of delivery</th><th class="c">Low capex</th><th class="c">Strategic fit</th><th class="r">Run-rate, &euro;m</th></tr>
+          </thead>
+          <tbody>
+            <tr class="is-rec auto-reveal" data-auto-reveal-delay="200"><td><b>A &nbsp;Route and load optimisation</b><span class="cx-tag">Recommended</span></td><td class="c"><svg class="hb" role="img" aria-label="3 of 4"><use href="#hb3"/></svg></td><td class="c"><svg class="hb" role="img" aria-label="4 of 4"><use href="#hb4"/></svg></td><td class="c"><svg class="hb" role="img" aria-label="3 of 4"><use href="#hb3"/></svg></td><td class="c"><svg class="hb" role="img" aria-label="4 of 4"><use href="#hb4"/></svg></td><td class="c"><svg class="hb" role="img" aria-label="2 of 4"><use href="#hb2"/></svg></td><td class="r"><b>15&ndash;19</b></td></tr>
+            <tr class="auto-reveal" data-auto-reveal-delay="330"><td><b>B &nbsp;Hub automation</b></td><td class="c"><svg class="hb" role="img" aria-label="2 of 4"><use href="#hb2"/></svg></td><td class="c"><svg class="hb" role="img" aria-label="2 of 4"><use href="#hb2"/></svg></td><td class="c"><svg class="hb" role="img" aria-label="2 of 4"><use href="#hb2"/></svg></td><td class="c"><svg class="hb" role="img" aria-label="0 of 4"><use href="#hb0"/></svg></td><td class="c"><svg class="hb" role="img" aria-label="3 of 4"><use href="#hb3"/></svg></td><td class="r">5&ndash;7</td></tr>
+            <tr class="is-rec auto-reveal" data-auto-reveal-delay="460"><td><b>C &nbsp;Network redesign</b><span class="cx-tag">Recommended</span></td><td class="c"><svg class="hb" role="img" aria-label="4 of 4"><use href="#hb4"/></svg></td><td class="c"><svg class="hb" role="img" aria-label="1 of 4"><use href="#hb1"/></svg></td><td class="c"><svg class="hb" role="img" aria-label="1 of 4"><use href="#hb1"/></svg></td><td class="c"><svg class="hb" role="img" aria-label="2 of 4"><use href="#hb2"/></svg></td><td class="c"><svg class="hb" role="img" aria-label="4 of 4"><use href="#hb4"/></svg></td><td class="r"><b>8&ndash;12</b></td></tr>
+            <tr class="auto-reveal" data-auto-reveal-delay="590"><td><b>D &nbsp;Outsource line-haul</b></td><td class="c"><svg class="hb" role="img" aria-label="2 of 4"><use href="#hb2"/></svg></td><td class="c"><svg class="hb" role="img" aria-label="3 of 4"><use href="#hb3"/></svg></td><td class="c"><svg class="hb" role="img" aria-label="2 of 4"><use href="#hb2"/></svg></td><td class="c"><svg class="hb" role="img" aria-label="4 of 4"><use href="#hb4"/></svg></td><td class="c"><svg class="hb" role="img" aria-label="1 of 4"><use href="#hb1"/></svg></td><td class="r">6&ndash;8</td></tr>
+            <tr class="auto-reveal" data-auto-reveal-delay="720"><td><b>E &nbsp;Procurement re-tender</b></td><td class="c"><svg class="hb" role="img" aria-label="2 of 4"><use href="#hb2"/></svg></td><td class="c"><svg class="hb" role="img" aria-label="4 of 4"><use href="#hb4"/></svg></td><td class="c"><svg class="hb" role="img" aria-label="4 of 4"><use href="#hb4"/></svg></td><td class="c"><svg class="hb" role="img" aria-label="4 of 4"><use href="#hb4"/></svg></td><td class="c"><svg class="hb" role="img" aria-label="2 of 4"><use href="#hb2"/></svg></td><td class="r">8&ndash;10</td></tr>
+          </tbody>
+        </table>
+        <div class="cx-legend auto-reveal" data-auto-reveal-delay="1000">
+          <span><svg class="hb" aria-hidden="true"><use href="#hb4"/></svg> Strong</span>
+          <span><svg class="hb" aria-hidden="true"><use href="#hb2"/></svg> Partial</span>
+          <span><svg class="hb" aria-hidden="true"><use href="#hb0"/></svg> Weak</span>
+          <span>A, C and E are combinable; D excludes A. B is deferred to a 2028 review.</span>
+        </div>
+      </div>
+      <footer class="cx-foot">
+        <p><b>Source:</b> Northwind assessment with Fabrikam workstream leads, 4 November 2026 workshop. Ranges are run-rate savings at full delivery.</p>
+        <p class="cx-conf">Confidential</p>
+        <span class="cx-page"></span>
+      </footer>
+    </section>
+
+    <!-- 7 · A 2x2 prioritisation matrix in SVG. Dots arrive quick wins first
+         and the unflattering one last; "start here" is a fragment. -->
+    <section class="cx" id="matrix" data-transition="fade">
+      <nav class="cx-track" aria-label="Sections">
+        <a href="#summary">Summary</a><a href="#diagnostic">Diagnostic</a><a href="#options" class="is-on">Options</a><a href="#plan">Plan</a><a href="#appendix">Appendix</a>
+      </nav>
+      <h2 class="cx-title">Three quick wins deliver &euro;20m of the &euro;42m &mdash; start there while the larger projects are designed</h2>
+      <div class="cx-body cx-matrix">
+        <svg class="cx-chart" viewBox="0 0 640 440" role="img" aria-label="Prioritisation matrix of nine initiatives by value and ease. Quick wins: 1, 2 and 3.">
+          <rect class="quad" x="60" y="20" width="278" height="188"/>
+          <rect class="quad quad--win" x="342" y="20" width="278" height="188"/>
+          <rect class="quad" x="60" y="212" width="278" height="188"/>
+          <rect class="quad" x="342" y="212" width="278" height="188"/>
+          <text class="t-quad" x="72" y="42">Major projects</text>
+          <text class="t-quad t-quad--win" x="608" y="42" text-anchor="end">Quick wins</text>
+          <text class="t-quad" x="72" y="390">Deprioritise</text>
+          <text class="t-quad" x="608" y="390" text-anchor="end">Fill-ins</text>
+          <line class="axis" x1="60" y1="400" x2="620" y2="400"/>
+          <line class="axis" x1="60" y1="20" x2="60" y2="400"/>
+          <text x="340" y="428" text-anchor="middle">Ease of implementation &rarr;</text>
+          <text x="-210" y="40" text-anchor="middle" transform="rotate(-90)">Run-rate value &rarr;</text>
+          <g class="auto-reveal" data-auto-reveal-delay="200"><circle class="dot dot--win" cx="480" cy="68" r="14"/><text class="t-dot" x="480" y="72.5" text-anchor="middle">1</text></g>
+          <g class="auto-reveal" data-auto-reveal-delay="330"><circle class="dot dot--win" cx="418" cy="126" r="14"/><text class="t-dot" x="418" y="130.5" text-anchor="middle">2</text></g>
+          <g class="auto-reveal" data-auto-reveal-delay="460"><circle class="dot dot--win" cx="553" cy="164" r="14"/><text class="t-dot" x="553" y="168.5" text-anchor="middle">3</text></g>
+          <g class="auto-reveal" data-auto-reveal-delay="620"><circle class="dot" cx="194" cy="88" r="14"/><text class="t-dot" x="194" y="92.5" text-anchor="middle">4</text></g>
+          <g class="auto-reveal" data-auto-reveal-delay="740"><circle class="dot" cx="262" cy="172" r="14"/><text class="t-dot" x="262" y="176.5" text-anchor="middle">5</text></g>
+          <g class="auto-reveal" data-auto-reveal-delay="860"><circle class="dot" cx="441" cy="248" r="14"/><text class="t-dot" x="441" y="252.5" text-anchor="middle">6</text></g>
+          <g class="auto-reveal" data-auto-reveal-delay="960"><circle class="dot" cx="519" cy="278" r="14"/><text class="t-dot" x="519" y="282.5" text-anchor="middle">7</text></g>
+          <g class="auto-reveal" data-auto-reveal-delay="1060"><circle class="dot" cx="564" cy="339" r="14"/><text class="t-dot" x="564" y="343.5" text-anchor="middle">8</text></g>
+          <g class="auto-reveal" data-auto-reveal-delay="1180"><circle class="dot" cx="150" cy="347" r="14"/><text class="t-dot" x="150" y="351.5" text-anchor="middle">9</text></g>
+          <rect class="start-here fragment" x="350" y="54" width="262" height="148" rx="3"/>
+        </svg>
+        <ul class="cx-key auto-reveal" data-auto-reveal-delay="1350">
+          <li class="cx-key-head"><span></span><span class="cx-label">Quick wins &middot; &euro;20m</span><span></span></li>
+          <li class="is-win"><span class="n">1</span><span>Load consolidation</span><span class="v">9</span></li>
+          <li class="is-win"><span class="n">2</span><span>Dynamic routing</span><span class="v">6</span></li>
+          <li class="is-win"><span class="n">3</span><span>Fuel re-tender</span><span class="v">5</span></li>
+          <li class="cx-key-head"><span></span><span class="cx-label">Major projects &middot; &euro;13m</span><span></span></li>
+          <li><span class="n">4</span><span>Hub 4 to cross-dock</span><span class="v">8</span></li>
+          <li><span class="n">5</span><span>Sortation automation</span><span class="v">5</span></li>
+          <li class="cx-key-head"><span></span><span class="cx-label">Fill-ins &middot; &euro;8m &nbsp;/&nbsp; Later &middot; &euro;1m</span><span></span></li>
+          <li><span class="n">6</span><span>Maintenance consolidation</span><span class="v">4</span></li>
+          <li><span class="n">7</span><span>Subcontractor rate card</span><span class="v">3</span></li>
+          <li><span class="n">8</span><span>Yard scheduling</span><span class="v">1</span></li>
+          <li><span class="n">9</span><span>Own-fleet electrification</span><span class="v">1</span></li>
+        </ul>
+      </div>
+      <footer class="cx-foot">
+        <p><b>Source:</b> Northwind analysis. Value: run-rate savings by 2028, &euro;m. Ease: scored by workstream leads on capex, dependencies and change load.</p>
+        <p class="cx-conf">Confidential</p>
+        <span class="cx-page"></span>
+      </footer>
+    </section>
+
+    <!-- 8 · Plan opens: process chevrons. CSS clip-path shapes; the step
+         that matters (Pilot) carries the brand. -->
+    <section class="cx" id="plan" data-transition="fade">
+      <nav class="cx-track" aria-label="Sections">
+        <a href="#summary">Summary</a><a href="#diagnostic">Diagnostic</a><a href="#options">Options</a><a href="#plan" class="is-on">Plan</a><a href="#appendix">Appendix</a>
+      </nav>
+      <h2 class="cx-title">A four-step rhythm turns the diagnostic into a funded programme within 22 weeks</h2>
+      <div class="cx-body cx-chevrons">
+        <div class="cx-chev auto-reveal" data-auto-reveal-delay="200">
+          <div class="cx-chev-head"><span>Weeks 1&ndash;4</span><b>Mobilise</b></div>
+          <div class="cx-chev-body">
+            <p class="cx-chev-goal">Stand up the programme and lock the baseline</p>
+            <ul><li>Appoint four workstream leads</li><li>Agree benefit-tracking rules with Finance</li><li>Freeze the FY2025 baseline</li></ul>
+          </div>
+          <p class="cx-chev-out"><b>Output:</b> signed baseline and charter</p>
+        </div>
+        <div class="cx-chev auto-reveal" data-auto-reveal-delay="480">
+          <div class="cx-chev-head"><span>Weeks 5&ndash;10</span><b>Design</b></div>
+          <div class="cx-chev-body">
+            <p class="cx-chev-goal">Detail the nine initiatives into business cases</p>
+            <ul><li>Route model on twelve months of telematics</li><li>Layouts for Hub 2 and Hub 4</li><li>Tender packs for fuel and maintenance</li></ul>
+          </div>
+          <p class="cx-chev-out"><b>Output:</b> nine approved business cases</p>
+        </div>
+        <div class="cx-chev cx-chev--on auto-reveal" data-auto-reveal-delay="760">
+          <div class="cx-chev-head"><span>Weeks 11&ndash;22</span><b>Pilot</b></div>
+          <div class="cx-chev-body">
+            <p class="cx-chev-goal">Prove the quick wins on two corridors</p>
+            <ul><li>Load consolidation, North and East corridors</li><li>Dynamic routing in one region</li><li>Weekly benefit read-out to the COO</li></ul>
+          </div>
+          <p class="cx-chev-out"><b>Output:</b> go / no-go on scale-up</p>
+        </div>
+        <div class="cx-chev auto-reveal" data-auto-reveal-delay="1040">
+          <div class="cx-chev-head"><span>Week 23 on</span><b>Scale</b></div>
+          <div class="cx-chev-body">
+            <p class="cx-chev-goal">Roll out by wave and hand over to the line</p>
+            <ul><li>Network-wide rollout in three waves</li><li>Hub 4 converted to a cross-dock</li><li>Benefits written into the 2028 budget</li></ul>
+          </div>
+          <p class="cx-chev-out"><b>Output:</b> &euro;42m run-rate by Q4 2028</p>
+        </div>
+      </div>
+      <footer class="cx-foot">
+        <p><b>Source:</b> Northwind delivery approach; durations agreed with Fabrikam operations, 6 November 2026.</p>
+        <p class="cx-conf">Confidential</p>
+        <span class="cx-page"></span>
+      </footer>
+    </section>
+
+    <!-- 9 · Roadmap: a Gantt on a CSS grid (.gs-N start, .gw-N span, .gr-N
+         row), and the savings ramp underneath. The milestone diamonds are
+         rotated, so they take .auto-reveal--still. -->
+    <section class="cx" id="roadmap" data-transition="fade">
+      <nav class="cx-track" aria-label="Sections">
+        <a href="#summary">Summary</a><a href="#diagnostic">Diagnostic</a><a href="#options">Options</a><a href="#plan" class="is-on">Plan</a><a href="#appendix">Appendix</a>
+      </nav>
+      <h2 class="cx-title">Savings start in the first quarter of 2027 and reach the full &euro;42m run-rate by Q4 2028</h2>
+      <div class="cx-body">
+        <div class="cx-gantt">
+          <div class="gr-1"></div>
+          <div class="g-year gr-1 gs-1 gw-4">2027</div>
+          <div class="g-year gr-1 gs-5 gw-4">2028</div>
+          <div class="g-head-blank gr-2"></div>
+          <div class="g-q gr-2 gs-1">Q1</div><div class="g-q gr-2 gs-2">Q2</div><div class="g-q gr-2 gs-3">Q3</div><div class="g-q gr-2 gs-4">Q4</div>
+          <div class="g-q gr-2 gs-5">Q1</div><div class="g-q gr-2 gs-6">Q2</div><div class="g-q gr-2 gs-7">Q3</div><div class="g-q gr-2 gs-8">Q4</div>
+
+          <div class="g-label gr-3"><span>Route and load optimisation<small>Quick wins 1, 2</small></span></div>
+          <div class="g-lane gr-3"></div>
+          <div class="g-bar g-bar--key gr-3 gs-1 gw-2 auto-reveal" data-auto-reveal-delay="200">Pilot, 2 corridors</div>
+          <div class="g-bar gr-3 gs-3 gw-3 auto-reveal" data-auto-reveal-delay="260">Rollout, 3 waves</div>
+          <div class="g-ms g-ms--key gr-3 gs-2 auto-reveal auto-reveal--still" data-auto-reveal-delay="1300"></div>
+
+          <div class="g-label gr-4"><span>Procurement re-tender<small>Quick win 3, fill-ins 6, 7</small></span></div>
+          <div class="g-lane gr-4"></div>
+          <div class="g-bar g-bar--key gr-4 gs-1 gw-1 auto-reveal" data-auto-reveal-delay="340">Tender</div>
+          <div class="g-bar gr-4 gs-2 gw-2 auto-reveal" data-auto-reveal-delay="400">New contracts live</div>
+
+          <div class="g-label gr-5"><span>Hub sortation automation<small>Initiative 5</small></span></div>
+          <div class="g-lane gr-5"></div>
+          <div class="g-bar gr-5 gs-2 gw-1 auto-reveal" data-auto-reveal-delay="480">Case</div>
+          <div class="g-bar gr-5 gs-3 gw-3 auto-reveal" data-auto-reveal-delay="540">Install, Hub 2</div>
+          <div class="g-bar gr-5 gs-6 gw-2 auto-reveal" data-auto-reveal-delay="600">Hub 5</div>
+
+          <div class="g-label gr-6"><span>Hub 4 to cross-dock<small>Initiative 4</small></span></div>
+          <div class="g-lane gr-6"></div>
+          <div class="g-bar gr-6 gs-2 gw-3 auto-reveal" data-auto-reveal-delay="680">Design and consultation</div>
+          <div class="g-bar gr-6 gs-5 gw-4 auto-reveal" data-auto-reveal-delay="740">Build and migrate</div>
+
+          <div class="g-label gr-7"><span>Programme office<small>Benefits tracking</small></span></div>
+          <div class="g-lane gr-7"></div>
+          <div class="g-bar g-bar--thin gr-7 gs-1 gw-8 auto-reveal" data-auto-reveal-delay="820"></div>
+          <div class="g-ms g-ms--key gr-7 gs-8 auto-reveal auto-reveal--still" data-auto-reveal-delay="1400"></div>
+
+          <div class="g-ramp-label gr-8 auto-reveal" data-auto-reveal-delay="950">Run-rate savings, &euro;m</div>
+          <div class="g-ramp gr-8 gs-1 auto-reveal" data-auto-reveal-delay="1000">3</div>
+          <div class="g-ramp gr-8 gs-2 auto-reveal" data-auto-reveal-delay="1040">8</div>
+          <div class="g-ramp gr-8 gs-3 auto-reveal" data-auto-reveal-delay="1080">14</div>
+          <div class="g-ramp gr-8 gs-4 auto-reveal" data-auto-reveal-delay="1120">20</div>
+          <div class="g-ramp gr-8 gs-5 auto-reveal" data-auto-reveal-delay="1160">27</div>
+          <div class="g-ramp gr-8 gs-6 auto-reveal" data-auto-reveal-delay="1200">33</div>
+          <div class="g-ramp gr-8 gs-7 auto-reveal" data-auto-reveal-delay="1240">38</div>
+          <div class="g-ramp g-ramp--end gr-8 gs-8 auto-reveal" data-auto-reveal-delay="1280">42</div>
+        </div>
+        <div class="cx-gantt-legend auto-reveal" data-auto-reveal-delay="1500">
+          <span><i class="k"></i>Quick-win delivery</span><span><i></i>Major project</span><span><i class="m"></i>Decision gate: pilot go / no-go (end Q2 2027), full run-rate (Q4 2028)</span>
+        </div>
+      </div>
+      <footer class="cx-foot">
+        <p><b>Source:</b> Northwind analysis. Savings are cumulative run-rate at quarter end, before one-off costs; the ramp assumes the pilot gate is passed.</p>
+        <p class="cx-conf">Confidential</p>
+        <span class="cx-page"></span>
+      </footer>
+    </section>
+
+    <!-- 10 · Next steps: the decisions asked for, and every action with an
+         owner and a date. Owners are roles, never invented people. -->
+    <section class="cx" id="next-steps" data-transition="fade">
+      <nav class="cx-track" aria-label="Sections">
+        <a href="#summary">Summary</a><a href="#diagnostic">Diagnostic</a><a href="#options">Options</a><a href="#plan" class="is-on">Plan</a><a href="#appendix">Appendix</a>
+      </nav>
+      <h2 class="cx-title">Three decisions today let Phase 2 start on 5 January 2027</h2>
+      <div class="cx-body cx-next">
+        <div class="cx-decide auto-reveal" data-auto-reveal-delay="200">
+          <p class="cx-label">Decisions requested today</p>
+          <ol>
+            <li>Adopt &euro;42m as the planning case for the 2027 budget</li>
+            <li>Approve the pilot of the three quick wins on two corridors</li>
+            <li>Release &euro;2.4m for Phase 2 (design and pilot, 22 weeks)</li>
+          </ol>
+        </div>
+        <table class="cx-table">
+          <thead><tr><th>#</th><th>Action</th><th>Owner</th><th>Due</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr class="auto-reveal" data-auto-reveal-delay="420"><td>1</td><td><b>Circulate the decision note to the board</b></td><td class="small">Programme office</td><td class="small">20 Nov 2026</td><td><span class="cx-status cx-status--go">Ready</span></td></tr>
+            <tr class="auto-reveal" data-auto-reveal-delay="540"><td>2</td><td><b>Appoint the four workstream leads</b></td><td class="small">COO</td><td class="small">2 Dec 2026</td><td><span class="cx-status">Open</span></td></tr>
+            <tr class="auto-reveal" data-auto-reveal-delay="660"><td>3</td><td><b>Sign off the FY2025 baseline</b></td><td class="small">CFO</td><td class="small">9 Dec 2026</td><td><span class="cx-status cx-status--due">At risk</span></td></tr>
+            <tr class="auto-reveal" data-auto-reveal-delay="780"><td>4</td><td><b>Issue fuel and maintenance tender packs</b></td><td class="small">Procurement director</td><td class="small">16 Dec 2026</td><td><span class="cx-status">Open</span></td></tr>
+            <tr class="auto-reveal" data-auto-reveal-delay="900"><td>5</td><td><b>Brief the works council on Hub 4 options</b></td><td class="small">HR director</td><td class="small">16 Dec 2026</td><td><span class="cx-status">Open</span></td></tr>
+            <tr class="auto-reveal" data-auto-reveal-delay="1020"><td>6</td><td><b>Mobilise the Phase 2 team</b></td><td class="small">Northwind lead</td><td class="small">5 Jan 2027</td><td><span class="cx-status cx-status--go">Ready</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <footer class="cx-foot">
+        <p><b>Source:</b> Steering committee pre-read, 4 November 2026. Item 3 gates the &ldquo;Preliminary&rdquo; label on the cost bridge (p. 5).</p>
+        <p class="cx-conf">Confidential</p>
+        <span class="cx-page"></span>
+      </footer>
+      <aside class="notes">
+        Ask for the three decisions one at a time and minute each. Item 3 is the risk: if the baseline slips past 9 December, the January start slips with it.
+      </aside>
+    </section>
+
+    <!-- 11 · Closing. The runtime's .slide-outro (it stays last, the corner
+         mark steps aside), re-dressed by .cx-close. -->
+    <section class="slide-outro cx-close" data-transition="fade">
+      <div class="cover-mark" role="img" aria-label="Northwind Partners"></div>
+      <h2>Thank you</h2>
+      <p>Questions, and the decisions on page 10</p>
+      <p class="cx-close-contact">Northwind Partners &middot; engagement team &middot; <a href="mailto:hello@example.com">hello@example.com</a></p>
+    </section>
+
+    <!-- BACKUPS, behind the closing slide: data-visibility="uncounted" keeps
+         them out of the count and the pacing, but in the PDF and the grid.
+         The appendix is ONE vertical stack: the parent's attribute decides
+         for its children. Down-arrow walks it. -->
+    <section id="appendix" data-visibility="uncounted">
+
+      <!-- A1 · Fragments: each data source is a click. -->
+      <section class="cx" id="appendix-method" data-transition="fade">
+        <nav class="cx-track" aria-label="Sections">
+          <a href="#summary">Summary</a><a href="#diagnostic">Diagnostic</a><a href="#options">Options</a><a href="#plan">Plan</a><a href="#appendix" class="is-on">Appendix</a>
+        </nav>
+        <h2 class="cx-title">The baseline reconciles four data sources to the FY2025 audited accounts within 1.5%</h2>
+        <div class="cx-body">
+          <div class="cx-sources">
+            <div class="cx-source fragment fade-up"><p class="cx-label">1 &middot; Finance</p><h3>General ledger, FY2025</h3><p>&euro;310m addressable of &euro;482m total cost; 1,140 cost centres mapped to 14 cost pools.</p></div>
+            <div class="cx-source fragment fade-up"><p class="cx-label">2 &middot; Operations</p><h3>Telematics, Jan&ndash;Sep 2026</h3><p>1.2 million trips; empty running and trailer fill computed per corridor and per week.</p></div>
+            <div class="cx-source fragment fade-up"><p class="cx-label">3 &middot; Hubs</p><h3>Warehouse system scans</h3><p>Five hubs, 26 weeks; parcels per labour hour by shift, from scan and roster data.</p></div>
+            <div class="cx-source fragment fade-up"><p class="cx-label">4 &middot; External</p><h3>Peer benchmark</h3><p>Six European road-freight operators, anonymised; definitions aligned line by line (A2).</p></div>
+          </div>
+          <p class="cx-reconcile fragment fade-up">Unreconciled difference: &euro;4.6m (1.5%), mostly intercompany recharges; excluded from the addressable base.</p>
+        </div>
+        <footer class="cx-foot">
+          <p><b>Source:</b> Northwind analysis; Fabrikam Finance and Operations data extracts, October 2026.</p>
+          <p class="cx-conf">Confidential</p>
+          <span class="cx-page" data-page="A1"></span>
+        </footer>
+      </section>
+
+      <!-- A2 · The peer set. -->
+      <section class="cx" id="appendix-peers" data-transition="fade">
+        <nav class="cx-track" aria-label="Sections">
+          <a href="#summary">Summary</a><a href="#diagnostic">Diagnostic</a><a href="#options">Options</a><a href="#plan">Plan</a><a href="#appendix" class="is-on">Appendix</a>
+        </nav>
+        <h2 class="cx-title">Peers are six anonymised European road-freight operators of comparable scale</h2>
+        <div class="cx-body">
+          <table class="cx-table">
+            <thead><tr><th>Peer</th><th>Footprint</th><th class="r">Shipments / yr, m</th><th class="r">Hubs</th><th class="r">Subcontracted</th><th class="r">Line-haul &euro; / shipment</th></tr></thead>
+            <tbody>
+              <tr><td><b>Peer A</b></td><td>Two countries, dense</td><td class="r">7.9</td><td class="r">4</td><td class="r">31%</td><td class="r">38.2</td></tr>
+              <tr><td><b>Peer B</b></td><td>Three countries</td><td class="r">9.4</td><td class="r">6</td><td class="r">34%</td><td class="r">39.6</td></tr>
+              <tr><td><b>Peer C</b></td><td>One country, national</td><td class="r">6.1</td><td class="r">4</td><td class="r">29%</td><td class="r">40.5</td></tr>
+              <tr><td><b>Peer D</b></td><td>Two countries</td><td class="r">8.3</td><td class="r">5</td><td class="r">36%</td><td class="r">41.5</td></tr>
+              <tr><td><b>Peer E</b></td><td>Four countries</td><td class="r">11.0</td><td class="r">7</td><td class="r">41%</td><td class="r">44.7</td></tr>
+              <tr><td><b>Peer F</b></td><td>One country, mountainous</td><td class="r">5.2</td><td class="r">3</td><td class="r">38%</td><td class="r">52.0</td></tr>
+              <tr class="is-rec"><td><b>Fabrikam</b></td><td>Two countries</td><td class="r">8.6</td><td class="r">5</td><td class="r">48%</td><td class="r"><b>50.4</b></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <footer class="cx-foot">
+          <p><b>Source:</b> Northwind peer benchmark, 2026 edition; participants&rsquo; FY2025 data, normalised to Fabrikam&rsquo;s cost definitions.</p>
+          <p class="cx-conf">Confidential</p>
+          <span class="cx-page" data-page="A2"></span>
+        </footer>
+      </section>
+
+      <!-- A3 · The assumption under each lever, rated with Harvey balls. -->
+      <section class="cx" id="appendix-assumptions" data-transition="fade">
+        <nav class="cx-track" aria-label="Sections">
+          <a href="#summary">Summary</a><a href="#diagnostic">Diagnostic</a><a href="#options">Options</a><a href="#plan">Plan</a><a href="#appendix" class="is-on">Appendix</a>
+        </nav>
+        <h2 class="cx-title">Each lever rests on one assumption, and the pilot is designed to test it</h2>
+        <div class="cx-body">
+          <table class="cx-table">
+            <thead><tr><th>Lever</th><th class="r">&euro;m</th><th>Key assumption</th><th class="c">Confidence</th></tr></thead>
+            <tbody>
+              <tr><td><b>Line-haul</b></td><td class="r">19</td><td>Empty running falls from 31% to 26% of km; fill rises to 72%</td><td class="c"><svg class="hb" role="img" aria-label="3 of 4"><use href="#hb3"/></svg></td></tr>
+              <tr><td><b>Hubs</b></td><td class="r">14</td><td>Hubs 2 and 5 reach 85% of Hub 1&rsquo;s parcels per labour hour</td><td class="c"><svg class="hb" role="img" aria-label="2 of 4"><use href="#hb2"/></svg></td></tr>
+              <tr><td><b>Procurement</b></td><td class="r">9</td><td>Re-tender achieves the median of three recent market tests</td><td class="c"><svg class="hb" role="img" aria-label="4 of 4"><use href="#hb4"/></svg></td></tr>
+              <tr><td><b>Inflation</b></td><td class="r">+12</td><td>3% a year on the 2025 base, agreed with the CFO&rsquo;s office</td><td class="c"><svg class="hb" role="img" aria-label="3 of 4"><use href="#hb3"/></svg></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <footer class="cx-foot">
+          <p><b>Source:</b> Northwind analysis. Confidence: Northwind&rsquo;s judgement of the evidence behind each assumption.</p>
+          <p class="cx-conf">Confidential</p>
+          <span class="cx-page" data-page="A3"></span>
+        </footer>
+      </section>
+    </section>
+
+    <!-- B1 · A standalone backup, for the question someone always asks. -->
+    <section class="cx" id="backup-outsourcing" data-visibility="uncounted" data-transition="fade">
+      <nav class="cx-track" aria-label="Sections">
+        <a href="#summary">Summary</a><a href="#diagnostic">Diagnostic</a><a href="#options">Options</a><a href="#plan">Plan</a><a href="#appendix" class="is-on">Appendix</a>
+      </nav>
+      <h2 class="cx-title">Outsourcing line-haul saves &euro;6&ndash;8m but hands over the part of the network behind most service failures</h2>
+      <div class="cx-body cx-two">
+        <div class="pro">
+          <h3>For outsourcing (option D)</h3>
+          <ul>
+            <li>&euro;6&ndash;8m run-rate, fast: contracts in two quarters</li>
+            <li>Releases &euro;40m of fleet capital over five years</li>
+            <li>Variable cost through seasonal peaks</li>
+          </ul>
+        </div>
+        <div class="con">
+          <h3>Against</h3>
+          <ul>
+            <li>62% of late deliveries start on line-haul legs</li>
+            <li>Excludes option A, which is worth more on its own</li>
+            <li>Three-year lock-in at today&rsquo;s volumes</li>
+          </ul>
+        </div>
+      </div>
+      <footer class="cx-foot">
+        <p><b>Source:</b> Northwind analysis; Fabrikam service data, Jan&ndash;Sep 2026; two indicative market quotes.</p>
+        <p class="cx-conf">Confidential</p>
+        <span class="cx-page" data-page="B1"></span>
+      </footer>
+    </section>
+
+    <!-- SLIDES:END -->
+
+  </div>
+</div>
+
+<script src="../../shared/vendor/reveal/reveal.js"></script>
+<!-- Speaker view (press S). Notes live in <aside class="notes"> on a slide and
+     are hidden everywhere else — main view, overview grid and print. -->
+<script src="../../shared/vendor/reveal/notes.js"></script>
+<script>
+  Reveal.initialize({
+    hash: true,
+    transition: 'fade',
+    transitionSpeed: 'default',
+    backgroundTransition: 'fade',
+    controls: false,
+    progress: false,
+    slideNumber: false,
+    center: true,
+    margin: 0,
+    width: 1280,
+    height: 720,
+    plugins: [ RevealNotes ],
+    // The page numbers are a CSS counter (corporate.css), and a counter
+    // skips elements that are display:none, which is how Reveal parks
+    // slides further than viewDistance away. Keep every slide laid out.
+    viewDistance: 99,
+    mobileViewDistance: 99,
+  });
+</script>
+<script src="../../shared/scripts.js"></script>
+
+</body>
+</html>

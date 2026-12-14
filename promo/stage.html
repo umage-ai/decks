@@ -1,0 +1,162 @@
+<!doctype html>
+<!-- The frame around the studio in the promo video (promo/record.mjs drives it through window.stage).
+     Feed (default): laid out at 1440×1800 CSS px and scaled to 1080×1350 (4:5) by ffmpeg.
+     Web (stage.html?format=web): 2400×1350, scaled to 1920×1080 (16:9); caption and panel in a column left of the app.
+     The studio is recorded as its own page and ffmpeg overlays it on .hole, 1360×760: at (40, 330) in feed,
+     (1000, 315) in web. Same layout as Redline's promo, in the default theme's slate and indigo. -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: "Inter"; font-weight: 400; src: url(../shared/themes/default/fonts/inter-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 500; src: url(../shared/themes/default/fonts/inter-latin-500-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url(../shared/themes/default/fonts/inter-latin-600-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 700; src: url(../shared/themes/default/fonts/inter-latin-700-normal.woff2) format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 400; src: url(../shared/fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 600; src: url(../shared/fonts/jetbrains-mono-latin-600-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Umage Symbols"; font-weight: 400; src: url(../shared/fonts/umage-symbols-400.woff2) format("woff2"); }
+  :root {
+    --ink: #7c8cff; --ink-2: #a9b3ff; --bg: #0b0d12; --bg-2: #141823; --bg-3: #1d2230; --line: #2a3142;
+    --fg: #f5f7fb; --fg-2: #aab1bf; --fg-3: #6f778a; --ok: #4ade80; --code: #cfd6ff; --del: #f87171;
+    --sans: "Inter", "Umage Symbols", system-ui, sans-serif;
+    --mono: "JetBrains Mono", "Umage Symbols", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1440px; height: 1800px; overflow: hidden; background: var(--bg); color: var(--fg); font-family: var(--sans); }
+  body { background: radial-gradient(1200px 700px at 50% -10%, #1a2048 0%, transparent 60%), var(--bg); }
+
+  /* caption */
+  .cap { position: absolute; left: 80px; right: 80px; top: 64px; height: 200px; }
+  .cap .step { font: 600 26px/1 var(--mono); color: var(--ink-2); letter-spacing: .04em; text-transform: uppercase; }
+  .cap h1 { margin: 18px 0 0; font-size: 62px; line-height: 1.08; font-weight: 700; letter-spacing: -.03em; }
+  .cap .keys { position: absolute; right: 0; top: 0; display: flex; gap: 10px; }
+  kbd { font: 600 30px/1 var(--mono); padding: 14px 18px; border-radius: 12px; background: var(--bg-3);
+    border: 1px solid var(--line); border-bottom-width: 4px; color: var(--fg); min-width: 58px; text-align: center; }
+  .fade { transition: opacity .35s, transform .35s; }
+  .out { opacity: 0; transform: translateY(12px); }
+
+  /* browser window */
+  .win { position: absolute; left: 40px; right: 40px; top: 290px; height: 800px; border-radius: 16px; overflow: hidden;
+    background: #000; box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 0 1px var(--line); }
+  .chrome { height: 40px; background: #161a24; display: flex; align-items: center; gap: 8px; padding: 0 16px; }
+  .chrome i { width: 13px; height: 13px; border-radius: 50%; background: #343b4d; }
+  .chrome .url { margin-left: 18px; flex: 1; height: 26px; border-radius: 8px; background: #222838; color: var(--fg-2);
+    font: 15px/26px var(--sans); padding: 0 12px; }
+  .hole { width: 1360px; height: 760px; background: #0b0d12; }
+
+  /* panel under the app: a terminal, or a file as a diff */
+  .panel { position: absolute; left: 40px; right: 40px; top: 1120px; height: 620px; border-radius: 16px; background: var(--bg-2);
+    border: 1px solid var(--line); overflow: hidden; }
+  .panel .tab { height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 22px; border-bottom: 1px solid var(--line);
+    font: 20px var(--mono); color: var(--fg-2); }
+  .panel .tab b { color: var(--fg); font-weight: 600; }
+  .panel .tab .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
+  .panel pre { margin: 0; padding: 18px 22px; font: 22px/1.5 var(--mono); color: var(--fg-2); white-space: pre; overflow: hidden; height: 572px; scroll-behavior: smooth; }
+  .panel pre .m { color: var(--fg-3); }
+  .panel pre .add { color: var(--ok); }
+  .panel pre .del { color: var(--del); }
+  .panel pre .new { background: rgba(124,140,255,.13); box-shadow: -22px 0 0 rgba(124,140,255,.13), 22px 0 0 rgba(124,140,255,.13); }
+  .panel pre .ag { color: var(--fg); }
+  .panel pre .cmd { color: var(--fg); font-weight: 600; }
+  .panel pre .p { color: var(--ink-2); }
+
+  /* title and end cards cover everything */
+  .card { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 28px;
+    background: radial-gradient(900px 600px at 50% 40%, #1d2558 0%, var(--bg) 70%); }
+  .card .logo { display: inline-flex; align-items: center; gap: 26px; justify-content: center; font-size: 124px; font-weight: 700; letter-spacing: -.045em; }
+  .card .logo svg { width: 126px; height: 100px; }
+  .card p { margin: 0; font-size: 50px; line-height: 1.25; color: var(--fg); font-weight: 600; letter-spacing: -.015em; }
+  .card p.sub { font-size: 34px; color: var(--fg-2); font-weight: 400; letter-spacing: 0; }
+  .card code { display: inline-block; font: 600 40px var(--mono); padding: 22px 34px; border-radius: 14px; background: var(--bg-3);
+    border: 1px solid var(--line); color: var(--fg); }
+  .card code::before { content: "$ "; color: var(--ink); }
+  .card .chips { display: flex; gap: 14px; justify-content: center; margin-top: -12px; }
+  .card .chips span { font-size: 28px; padding: 10px 22px; border-radius: 99px; border: 1px solid var(--line); color: var(--fg-2); }
+  .card .url { font: 30px var(--mono); color: var(--fg-2); }
+  .hidden { display: none; }
+
+  /* web (16:9): the app on the right, the caption and the panel stacked in a 920px column on its left */
+  html.web, html.web body { width: 2400px; height: 1350px; }
+  html.web body { background: radial-gradient(1400px 800px at 20% -10%, #1a2048 0%, transparent 60%), var(--bg); }
+  html.web .win { left: 1000px; right: auto; width: 1360px; top: 275px; }
+  html.web .cap { left: 40px; right: auto; width: 920px; top: 275px; height: 300px; }
+  html.web .cap h1 { font-size: 54px; text-wrap: balance; }
+  html.web .cap .keys { top: auto; right: auto; left: 0; bottom: 0; }
+  html.web .panel { left: 40px; right: auto; width: 920px; top: 595px; height: 480px; }
+  html.web .panel pre { height: 432px; font-size: 20px; }
+</style>
+</head>
+<body>
+  <div class="cap fade out" id="cap">
+    <div class="step" id="step"></div>
+    <h1 id="title"></h1>
+    <div class="keys" id="keys"></div>
+  </div>
+
+  <div class="win">
+    <div class="chrome"><i></i><i></i><i></i><div class="url" id="url">localhost:8000/talks/q3-kickoff/</div></div>
+    <div class="hole"></div>
+  </div>
+
+  <div class="panel">
+    <div class="tab"><span class="dot"></span><b id="tabName">terminal</b><span id="tabNote"></span></div>
+    <pre id="pre"></pre>
+  </div>
+
+  <div class="card fade out hidden" id="card"></div>
+
+<script>
+  if (new URLSearchParams(location.search).get('format') === 'web') document.documentElement.classList.add('web');
+  const $ = id => document.getElementById(id);
+  const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  // The default theme's mark: three stacked slides.
+  const mark = '<svg viewBox="0 0 125 100"><path fill="#7c8cff" d="M28 0h89a8 8 0 0 1 8 8v52a8 8 0 0 1-8 8h-4V16a8 8 0 0 0-8-8H20a8 8 0 0 1 8-8Z" opacity=".45"/><path fill="#7c8cff" d="M18 14h85a8 8 0 0 1 8 8v52a8 8 0 0 1-8 8h-4V30a8 8 0 0 0-8-8H10a8 8 0 0 1 8-8Z" opacity=".7"/><rect fill="#7c8cff" x="0" y="30" width="97" height="70" rx="8"/></svg>';
+
+  window.stage = {
+    async caption(step, title, keys = []) {
+      const cap = $('cap');
+      cap.classList.add('out');
+      await new Promise(r => setTimeout(r, 300));
+      $('step').textContent = step;
+      $('title').innerHTML = document.documentElement.classList.contains('web') ? title.replace(/<br>/g, ' ') : title;
+      $('keys').innerHTML = keys.map(k => `<kbd>${esc(k)}</kbd>`).join('');
+      cap.classList.remove('out');
+    },
+    url(u) { $('url').textContent = u; },
+    // A file excerpt as a diff: "+ " / "- " lines coloured, the rest dimmed.
+    code(name, note, lines) {
+      $('tabName').textContent = name;
+      $('tabNote').textContent = note;
+      $('pre').innerHTML = lines.map(l => l.startsWith('+ ') ? `<span class="new"><span class="add">${esc(l)}</span></span>`
+        : l.startsWith('- ') ? `<span class="del">${esc(l)}</span>` : `<span class="m">${esc(l)}</span>`).join('\n');
+      $('pre').scrollTop = 0;
+    },
+    // A terminal: "$ " a command, "  ✓" a result, other indented lines dimmed.
+    terminal(lines, name = 'terminal', note = '') {
+      $('tabName').textContent = name;
+      $('tabNote').textContent = note;
+      $('pre').innerHTML = lines.map(l => l.startsWith('$ ') ? `<span class="p">$</span> <span class="cmd">${esc(l.slice(2))}</span>`
+        : /^\s*✓/.test(l) ? `<span class="add">${esc(l)}</span>`
+        : l.startsWith('  ') ? `<span class="m">${esc(l)}</span>` : `<span class="ag">${esc(l)}</span>`).join('\n');
+      $('pre').scrollTop = 1e6;
+    },
+    async card(kind) {
+      const card = $('card');
+      if (!kind) { card.classList.add('out'); await new Promise(r => setTimeout(r, 400)); card.classList.add('hidden'); return; }
+      card.innerHTML = kind === 'title'
+        ? `<div class="logo">${mark}decks</div>
+           <p>Presentations as plain HTML.<br>Built with your AI agent.</p>`
+        : `<div class="logo">${mark}decks</div>
+           <p class="sub">A design system, a studio with review built in,<br>PDF and offline export. One HTML file per deck.</p>
+           <div><code>npx @umage.ai/decks init</code></div>
+           <div class="chips"><span>reveal.js</span><span>60 layouts</span><span>Themes</span><span>Light &amp; dark</span></div>
+           <div class="chips"><span>PDF</span><span>Offline package</span><span>Redline review</span><span>Agent skills</span></div>
+           <div class="url">github.com/umage-ai/decks</div>`;
+      card.classList.remove('hidden');
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      card.classList.remove('out');
+    },
+  };
+</script>
+</body>
+</html>

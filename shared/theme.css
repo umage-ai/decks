@@ -1,0 +1,17 @@
+/* ============================================================
+   This project's default theme
+   ------------------------------------------------------------
+   OWNED BY THE PROJECT, not by the runtime: `decks update` never touches
+   it (`decks init` writes it once). styles.css imports this file first
+   thing, so every deck wears the theme imported here unless its <html>
+   names another (data-brand plus that theme's <link> after styles.css).
+
+   Two lines to change it: the @import, and --default-theme, which is the
+   theme's folder name under themes/ — the runtime uses it to tell "the
+   default" from a brand a deck asked for. Make your own theme by copying
+   themes/default/ to themes/<name>/ and editing it (its header says what
+   a theme supplies); `decks check` holds it to the contract.
+   ============================================================ */
+@import url("themes/default/theme.css");
+
+:root { --default-theme: default; }

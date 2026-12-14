@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<!--
+  EXAMPLE: a printed assessment report (A4, ten pages)
+  ====================================================
+  This is INSPIRATION for a new report template, not a template to copy.
+  The layout, the order of the pages, the cover, the contents style, the
+  type sizes and the components are all open: take an idea, leave the rest,
+  and design the report your content needs. The client, the consultancy and
+  every figure are invented.
+
+  WHAT IT SHOWS, mechanically:
+    · The paged format. data-format="a4" on the html tag turns every section
+      into one fixed A4 page: a 1280 x 1810 canvas printed at 210 x 297 mm.
+      The runtime pads each page by --page-mt / --page-mx / --page-mb, so
+      the text area here is 1040 x 1500 px. 21px body is about 10pt.
+    · Pages never flow. Text that does not fit is CUT at the bottom margin,
+      exactly like a slide past its fold. Too much for one page means a
+      second section, not smaller type. check --visual measures it.
+    · The folio. The runtime appends wordmark, running title (data-folio on
+      the html tag) and n / m to every page; data-folio="off" on a section
+      leaves it off (the cover and the back page here). The numbers never
+      go stale because nobody types them.
+    · Per-page ids, and contents links that survive into the PDF. Each
+      section has an id; the contents entries are plain anchors to that id
+      (hash then id, NO slash). Chrome turns them into named destinations,
+      so they are clickable in the exported PDF. The slash form Reveal uses
+      in the address bar works live and dies on paper.
+    · Figures with a number, a caption and a source line; a chart in plain
+      HTML (bars sized by a custom property) and one in inline SVG whose
+      shapes take currentColor, so both surfaces and every theme work.
+    · A data table: rule-light, right-aligned tabular figures, one row
+      highlighted, numbered footnotes under it.
+    · Print-safe colour: tokens only (var(--ink), var(--brand), the --f and
+      --b ladders), flat tints, no shadows that carry meaning.
+    · What it avoids (shared/docs/slides/LESSONS.md): filter blur (Chrome
+      prints it as bands), anything pinned with position absolute to the
+      foot of a section (use margin-top auto in a flex column, as the cover
+      and back page do), selectors that rely on a direct child of .slides
+      (print inserts a wrapper), and Reveal's own p / a / ul / table rules,
+      which beat a bare class, so every rule in report.css goes through
+      .reveal.
+  Styles: report.css beside this file, every rule scoped under
+  html[data-example="report"]. Export: node bin/decks.js pdf examples/report
+-->
+<html lang="en" data-format="a4" data-theme="light" data-example="report" data-folio="Fabrikam Freight &middot; Service desk assessment &middot; Draft">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Service desk assessment - Fabrikam Freight (example report)</title>
+
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0d12'/%3E%3Crect x='7' y='11' width='18' height='13' rx='2' fill='%237c8cff'/%3E%3Crect x='10' y='7' width='15' height='2' rx='1' fill='%237c8cff' opacity='.6'/%3E%3C/svg%3E">
+
+  <link rel="stylesheet" href="../../shared/vendor/reveal/reveal.css">
+  <link rel="stylesheet" href="../../shared/vendor/reveal/black.css" id="theme">
+  <link rel="stylesheet" href="../../shared/styles.css">
+  <link rel="stylesheet" href="report.css">
+</head>
+<body>
+
+<div class="reveal">
+  <div class="slides">
+
+    <!-- SLIDES:START -->
+
+    <!-- 1 · COVER. page-cover (styles.css) makes the page a flex column in
+         every view, print included; the meta row sits on the bottom margin
+         by margin-top: auto, not by absolute positioning. -->
+    <section id="cover" class="page-cover r-cover" data-folio="off">
+      <div class="r-cover-top">
+        <div class="cover-mark" role="img" aria-label="Logo"></div>
+        <span class="r-status">Draft for review</span>
+      </div>
+      <div class="r-cover-title">
+        <p class="r-label">Assessment report</p>
+        <h1>Where the hours go<br>in customer service</h1>
+        <p class="r-cover-sub">An assessment of how Fabrikam Freight's service desk handles 41,200 cases a year, and what it would take to give a third of that time back.</p>
+        <div class="r-cover-rule"></div>
+      </div>
+      <dl class="r-cover-meta">
+        <div><dt>Prepared for</dt><dd>Fabrikam Freight<br>Customer Service</dd></div>
+        <div><dt>Prepared by</dt><dd>Example Advisory</dd></div>
+        <div><dt>Date</dt><dd>11 November 2026</dd></div>
+        <div><dt>Version</dt><dd>0.9 &middot; Draft</dd></div>
+      </dl>
+    </section>
+
+    <!-- 2 · CONTENTS. Every entry is <a href="#id">: a named destination in
+         the PDF. Page numbers are typed here (the folio's are generated);
+         check them when a page is added. -->
+    <section id="contents">
+      <header class="r-head">
+        <p class="r-kicker"><b>Contents</b></p>
+        <h2>In this report</h2>
+      </header>
+      <ol class="r-toc">
+        <li><a href="#summary"><span class="r-toc-no">01</span><span><span class="r-toc-title">Executive summary</span><span class="r-toc-desc">The answer, four findings and the recommendation on one page.</span></span><span class="r-toc-page">3</span></a></li>
+        <li><a href="#approach"><span class="r-toc-no">02</span><span><span class="r-toc-title">Context and approach</span><span class="r-toc-desc">What we looked at, how, and from which sources.</span></span><span class="r-toc-page">4</span></a></li>
+        <li><a href="#time"><span class="r-toc-no">03</span><span><span class="r-toc-title">Finding: where the time goes</span><span class="r-toc-desc">Handling time per case, step by step, and the weekly load.</span></span><span class="r-toc-page">5</span></a></li>
+        <li><a href="#cases"><span class="r-toc-no">04</span><span><span class="r-toc-title">Finding: which cases cost the most</span><span class="r-toc-desc">Seven case types by volume, handling time and re-contact.</span></span><span class="r-toc-page">6</span></a></li>
+        <li><a href="#recommendations"><span class="r-toc-no">05</span><span><span class="r-toc-title">Recommendations</span><span class="r-toc-desc">Five changes, each with an owner, a timing and its effort against impact.</span></span><span class="r-toc-page">7</span></a></li>
+        <li><a href="#roadmap"><span class="r-toc-no">06</span><span><span class="r-toc-title">Roadmap and next steps</span><span class="r-toc-desc">2027 in four quarters, the next 30 days and the decisions needed.</span></span><span class="r-toc-page">8</span></a></li>
+        <li><a href="#appendix"><span class="r-toc-no">A</span><span><span class="r-toc-title">Appendix</span><span class="r-toc-desc">Glossary and the detail of the method.</span></span><span class="r-toc-page">9</span></a></li>
+      </ol>
+      <p class="r-toc-note">This is a draft for review by the steering group. Figures are final; wording and recommendations may change after the review on 27 November 2026.</p>
+    </section>
+
+    <!-- 3 · EXECUTIVE SUMMARY. The answer first, then the evidence, then
+         what to do. Someone who reads only this page has the report. -->
+    <section id="summary">
+      <header class="r-head">
+        <p class="r-kicker"><b>01</b> Executive summary</p>
+        <h2>The answer is the easy part</h2>
+      </header>
+      <p class="r-answer">A case takes 46 minutes to handle and only 6 of them are spent answering. <em>About 9,800 hours a year</em> &mdash; roughly six full-time roles &mdash; go to finding, chasing and re-entering information the business already holds.</p>
+      <div class="r-findings">
+        <div class="r-finding">
+          <p class="r-finding-fig">13<small>%</small></p>
+          <p><b>of handling time is the answer itself.</b> The rest is reading, routing, looking up three systems and chasing missing facts.</p>
+        </div>
+        <div class="r-finding">
+          <p class="r-finding-fig">36<small>%</small></p>
+          <p><b>of all cases ask where a delivery is.</b> The answer is already in the tracking data; today a person looks it up and types it.</p>
+        </div>
+        <div class="r-finding">
+          <p class="r-finding-fig">23<small>%</small></p>
+          <p><b>of cases are a customer asking again,</b> mostly because the first reply promised a follow-up that depended on someone else.</p>
+        </div>
+        <div class="r-finding">
+          <p class="r-finding-fig">1.8<small>&times;</small></p>
+          <p><b>the average weekly volume in a disruption week.</b> The desk absorbs it with overtime, and the backlog takes three weeks to clear.</p>
+        </div>
+      </div>
+      <div class="r-callout">
+        <p class="r-label">Our recommendation</p>
+        <p>Answer delivery-status enquiries from tracking data, capture the facts a case needs when it arrives, and route by case type. These three changes are low to medium effort, start in Q1 2027, and address two thirds of the recoverable time. A single case view and continuous measurement follow.</p>
+      </div>
+    </section>
+
+    <!-- 4 · CONTEXT AND APPROACH. Two columns of reference, then a small
+         timeline drawn with borders (no images, so it prints crisp). -->
+    <section id="approach">
+      <header class="r-head">
+        <p class="r-kicker"><b>02</b> Context and approach</p>
+        <h2>What we looked at, and how</h2>
+        <p class="r-lede">Fabrikam Freight asked one question: why does the service desk need more people every year when the number of shipments is flat?</p>
+      </header>
+      <div class="r-two">
+        <div>
+          <div class="r-block">
+            <p class="r-label">Scope</p>
+            <p>The customer service desk in its three teams &mdash; general enquiries, claims and customs &mdash; and every case that reached it by email, web form or phone between November 2025 and October 2026.</p>
+            <p>Out of scope: the sales desk, carrier management and the tracking system itself, which we treated as a source, not as a subject.</p>
+          </div>
+          <div class="r-block">
+            <p class="r-label">Method</p>
+            <ul class="r-list">
+              <li>A full-year export of the ticket system, classified into seven case types.</li>
+              <li>A timed sample of 320 cases, followed from arrival to close, step by step.</li>
+              <li>Shadowing and interviews across all three teams and their two largest internal partners.</li>
+              <li>Three workshops to test the findings with the people who do the work.</li>
+            </ul>
+          </div>
+        </div>
+        <div>
+          <div class="r-block">
+            <p class="r-label">Sources</p>
+            <ul class="r-sources">
+              <li><span>Ticket system export, 12 months</span><span>41,200 cases</span></li>
+              <li><span>Timed case sample</span><span>320 cases</span></li>
+              <li><span>Interviews</span><span>24</span></li>
+              <li><span>Shadowing</span><span>14 half-days</span></li>
+              <li><span>Customer survey responses</span><span>1,150</span></li>
+              <li><span>Validation workshops</span><span>3</span></li>
+            </ul>
+          </div>
+          <div class="r-block">
+            <p class="r-label">Limits</p>
+            <p>Phone calls are logged less consistently than email; their handling time comes from the sample, not the export. Figures are rounded; the appendix sets out how each was derived.</p>
+          </div>
+        </div>
+      </div>
+      <div class="r-timeline">
+        <p class="r-label">Timeline, 2026</p>
+        <ol class="r-steps">
+          <li class="is-done"><span class="r-when">Week 36</span><span class="r-what">Kick-off and scope agreed</span></li>
+          <li class="is-done"><span class="r-when">Weeks 37&ndash;39</span><span class="r-what">Interviews and shadowing</span></li>
+          <li class="is-done"><span class="r-when">Weeks 38&ndash;41</span><span class="r-what">Data export and timed sample</span></li>
+          <li class="is-done"><span class="r-when">Weeks 42&ndash;44</span><span class="r-what">Analysis and workshops</span></li>
+          <li><span class="r-when">Week 46</span><span class="r-what">Draft report for review</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 5 · FINDING WITH A CHART. Chart left, its reading right: the reader
+         gets the point without decoding the bars. Figure number, caption
+         and source sit under every figure. -->
+    <section id="time">
+      <header class="r-head">
+        <p class="r-kicker"><b>03</b> Finding</p>
+        <h2>Six minutes of answer in forty-six</h2>
+        <p class="r-lede">Most of a case is spent before anyone writes a word to the customer, and most of that is spent getting facts the business already has.</p>
+      </header>
+      <div class="r-chart-row">
+        <figure>
+          <ol class="r-bars" aria-label="Minutes per case by step">
+            <li><span class="r-bar-name">Reading and triage</span><span class="r-bar-track"><span class="r-bar" style="--v: 7"></span></span><span class="r-bar-val">7</span></li>
+            <li><span class="r-bar-name">Forwarding and routing</span><span class="r-bar-track"><span class="r-bar" style="--v: 5"></span></span><span class="r-bar-val">5</span></li>
+            <li><span class="r-bar-name">Chasing missing facts</span><span class="r-bar-track"><span class="r-bar" style="--v: 12"></span></span><span class="r-bar-val">12</span></li>
+            <li><span class="r-bar-name">Looking up three systems</span><span class="r-bar-track"><span class="r-bar" style="--v: 9"></span></span><span class="r-bar-val">9</span></li>
+            <li class="is-key"><span class="r-bar-name">Writing the answer</span><span class="r-bar-track"><span class="r-bar" style="--v: 6"></span></span><span class="r-bar-val">6</span></li>
+            <li><span class="r-bar-name">Logging and closing</span><span class="r-bar-track"><span class="r-bar" style="--v: 4"></span></span><span class="r-bar-val">4</span></li>
+            <li><span class="r-bar-name">Re-work after re-contact</span><span class="r-bar-track"><span class="r-bar" style="--v: 3"></span></span><span class="r-bar-val">3</span></li>
+          </ol>
+          <div class="r-axis" aria-hidden="true"><span></span><span><span>0</span><span>7</span><span>14 min</span></span><span></span></div>
+          <figcaption class="r-figcap"><b>Figure 1.</b> Average minutes per case, by step, across all case types (total 46).
+            <span class="r-source">Source: timed sample of 320 cases, weeks 38&ndash;41 2026; Example Advisory analysis.</span></figcaption>
+        </figure>
+        <div class="r-reading">
+          <p class="r-big">Chasing and looking up take 21 minutes, nearly half of every case.</p>
+          <p>Facts that a customer could have given on the first contact &mdash; a consignment number, a photo of the damage, an invoice reference &mdash; are missing in two cases out of five, and each one costs a round trip.</p>
+          <p>Looking up means the tracking system, the booking system and the invoice ledger, each in its own window, for nearly every case.</p>
+          <p>Writing the answer is quick, and the team is good at it. That part needs no change.</p>
+        </div>
+      </div>
+      <figure class="r-weekly">
+        <p class="r-label">Cases per week</p>
+        <svg viewBox="0 0 1040 250" role="img" aria-label="Cases per week, weeks 34 to 45 of 2026. Average 792; week 40 peaked at 1,390.">
+          <line class="r-svg-grid" x1="0" y1="210" x2="1040" y2="210" stroke="currentColor" stroke-width="2"/>
+          <line class="r-svg-grid" x1="0" y1="108.2" x2="1040" y2="108.2" stroke="currentColor" stroke-width="2" stroke-dasharray="6 6"/>
+          <rect x="17" y="112.3" width="52" height="97.7" rx="3" fill="currentColor"/>
+          <rect x="103.7" y="114.2" width="52" height="95.8" rx="3" fill="currentColor"/>
+          <rect x="190.3" y="108.4" width="52" height="101.6" rx="3" fill="currentColor"/>
+          <rect x="277" y="105.9" width="52" height="104.1" rx="3" fill="currentColor"/>
+          <rect x="363.7" y="110.4" width="52" height="99.6" rx="3" fill="currentColor"/>
+          <rect x="450.3" y="104.6" width="52" height="105.4" rx="3" fill="currentColor"/>
+          <rect class="is-peak" x="537" y="31.3" width="52" height="178.7" rx="3" fill="currentColor"/>
+          <rect x="623.7" y="93.6" width="52" height="116.4" rx="3" fill="currentColor"/>
+          <rect x="710.3" y="107.1" width="52" height="102.9" rx="3" fill="currentColor"/>
+          <rect x="797" y="109.7" width="52" height="100.3" rx="3" fill="currentColor"/>
+          <rect x="883.7" y="111.6" width="52" height="98.4" rx="3" fill="currentColor"/>
+          <rect x="970.3" y="105.9" width="52" height="104.1" rx="3" fill="currentColor"/>
+          <text class="r-svg-val" x="563" y="20" text-anchor="middle">1,390</text>
+          <text x="600" y="60">Week 40: network disruption</text>
+          <text x="1040" y="96" text-anchor="end">Average 792</text>
+          <text x="43" y="236" text-anchor="middle">34</text>
+          <text x="129.7" y="236" text-anchor="middle">35</text>
+          <text x="216.3" y="236" text-anchor="middle">36</text>
+          <text x="303" y="236" text-anchor="middle">37</text>
+          <text x="389.7" y="236" text-anchor="middle">38</text>
+          <text x="476.3" y="236" text-anchor="middle">39</text>
+          <text x="563" y="236" text-anchor="middle">40</text>
+          <text x="649.7" y="236" text-anchor="middle">41</text>
+          <text x="736.3" y="236" text-anchor="middle">42</text>
+          <text x="823" y="236" text-anchor="middle">43</text>
+          <text x="909.7" y="236" text-anchor="middle">44</text>
+          <text x="996.3" y="236" text-anchor="middle">45</text>
+        </svg>
+        <figcaption class="r-figcap"><b>Figure 2.</b> Cases received per week, weeks 34&ndash;45 of 2026. One disruption week brought 1.8 times the average.
+          <span class="r-source">Source: ticket system export, all channels.</span></figcaption>
+      </figure>
+    </section>
+
+    <!-- 6 · FINDING WITH A TABLE. Rule-light: one heavy rule under the head
+         and over the total, hairlines between rows, figures right-aligned in
+         tabular numerals, the row that matters tinted. -->
+    <section id="cases">
+      <header class="r-head">
+        <p class="r-kicker"><b>04</b> Finding</p>
+        <h2>One case type carries the load</h2>
+        <p class="r-lede">Delivery-status enquiries are a third of all cases and nearly a third of all hours, and they are the cases whose answer already exists.</p>
+      </header>
+      <table class="r-table">
+        <thead>
+          <tr>
+            <th>Case type</th>
+            <th>Cases<br>per year</th>
+            <th>Share of<br>cases<sup>1</sup></th>
+            <th>Handling<br>min / case<sup>2</sup></th>
+            <th>Re-contact<br>rate<sup>3</sup></th>
+            <th>Hours<br>per year</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="is-key"><td>Delivery status</td><td>14,800</td><td>36%</td><td>38</td><td>31%</td><td>9,370</td></tr>
+          <tr><td>Damage claims</td><td>5,200</td><td>13%</td><td>71</td><td>18%</td><td>6,150</td></tr>
+          <tr><td>Booking changes</td><td>6,900</td><td>17%</td><td>36</td><td>19%</td><td>4,140</td></tr>
+          <tr><td>Invoice queries</td><td>4,600</td><td>11%</td><td>52</td><td>22%</td><td>3,990</td></tr>
+          <tr><td>Customs documents</td><td>3,100</td><td>8%</td><td>66</td><td>25%</td><td>3,410</td></tr>
+          <tr><td>Address corrections</td><td>2,700</td><td>7%</td><td>24</td><td>12%</td><td>1,080</td></tr>
+          <tr><td>Other</td><td>3,900</td><td>9%</td><td>50</td><td>17%</td><td>3,250</td></tr>
+        </tbody>
+        <tfoot>
+          <tr><td>All cases</td><td>41,200</td><td>100%</td><td>46</td><td>23%</td><td>31,390</td></tr>
+        </tfoot>
+      </table>
+      <div class="r-after-table r-two">
+        <div>
+          <p class="r-label">Reading the table</p>
+          <p>Damage claims are the slowest single case type at 71 minutes, but there are a third as many. Delivery status is where volume and re-contact meet: almost one enquiry in three comes back.</p>
+        </div>
+        <div>
+          <p class="r-label">What it means</p>
+          <p>If four in five status enquiries were answered from tracking data without a person, the desk would recover about 7,500 hours a year from this row alone<sup class="r-ref">4</sup>.</p>
+        </div>
+      </div>
+      <ol class="r-notes">
+        <li><b>1</b><span>Shares are rounded to whole percentages and do not sum exactly to 100.</span></li>
+        <li><b>2</b><span>Touch time from first read to close, excluding time a case waits in a queue. From the timed sample, weighted to the export's case mix.</span></li>
+        <li><b>3</b><span>A second contact from the same customer about the same consignment within 14 days.</span></li>
+        <li><b>4</b><span>80% of 9,370 hours, rounded. Assumes the remaining 20% are exceptions that still need a person; see the appendix.</span></li>
+      </ol>
+    </section>
+
+    <!-- 7 · RECOMMENDATIONS. Numbered, each with its rationale and a meta
+         row. The effort and impact meters carry a word as well as a fill. -->
+    <section id="recommendations">
+      <header class="r-head">
+        <p class="r-kicker"><b>05</b> Recommendations</p>
+        <h2>Five changes, in order of return</h2>
+      </header>
+      <ol class="r-recs">
+        <li>
+          <span class="r-rec-no">1</span>
+          <div>
+            <h3>Answer delivery status from tracking data</h3>
+            <p>A status page and proactive delay messages for every consignment. It removes the largest case type at the source and most of its re-contacts.</p>
+            <dl class="r-rec-meta">
+              <div><dt>Owner</dt><dd>Head of Customer Service</dd></div>
+              <div><dt>Timing</dt><dd>Q1&ndash;Q3 2027</dd></div>
+              <div><dt>Effort</dt><dd><span class="r-meter" data-n="2"><i></i><i></i><i></i></span>Medium</dd></div>
+              <div><dt>Impact</dt><dd><span class="r-meter" data-n="3"><i></i><i></i><i></i></span>High</dd></div>
+            </dl>
+          </div>
+        </li>
+        <li>
+          <span class="r-rec-no">2</span>
+          <div>
+            <h3>Capture the facts when a case arrives</h3>
+            <p>Required fields for claims and customs on the web form and in the email auto-reply: consignment number, photos, invoice reference. It ends most of the 12 minutes of chasing.</p>
+            <dl class="r-rec-meta">
+              <div><dt>Owner</dt><dd>Service operations lead</dd></div>
+              <div><dt>Timing</dt><dd>Q1 2027</dd></div>
+              <div><dt>Effort</dt><dd><span class="r-meter" data-n="1"><i></i><i></i><i></i></span>Low</dd></div>
+              <div><dt>Impact</dt><dd><span class="r-meter" data-n="3"><i></i><i></i><i></i></span>High</dd></div>
+            </dl>
+          </div>
+        </li>
+        <li>
+          <span class="r-rec-no">3</span>
+          <div>
+            <h3>Route by case type, not by who reads first</h3>
+            <p>Simple triage rules into three queues, so a claim reaches the claims team on arrival instead of after a forward.</p>
+            <dl class="r-rec-meta">
+              <div><dt>Owner</dt><dd>Team leads</dd></div>
+              <div><dt>Timing</dt><dd>Q1&ndash;Q2 2027</dd></div>
+              <div><dt>Effort</dt><dd><span class="r-meter" data-n="1"><i></i><i></i><i></i></span>Low</dd></div>
+              <div><dt>Impact</dt><dd><span class="r-meter" data-n="2"><i></i><i></i><i></i></span>Medium</dd></div>
+            </dl>
+          </div>
+        </li>
+        <li>
+          <span class="r-rec-no">4</span>
+          <div>
+            <h3>One case view across three systems</h3>
+            <p>A read-only panel beside the ticket showing tracking, booking and invoice data for the consignment. Larger build, so discovery comes first.</p>
+            <dl class="r-rec-meta">
+              <div><dt>Owner</dt><dd>IT product owner, CRM</dd></div>
+              <div><dt>Timing</dt><dd>Q2&ndash;Q4 2027</dd></div>
+              <div><dt>Effort</dt><dd><span class="r-meter" data-n="3"><i></i><i></i><i></i></span>High</dd></div>
+              <div><dt>Impact</dt><dd><span class="r-meter" data-n="2"><i></i><i></i><i></i></span>Medium</dd></div>
+            </dl>
+          </div>
+        </li>
+        <li>
+          <span class="r-rec-no">5</span>
+          <div>
+            <h3>Measure handling time continuously</h3>
+            <p>Step timestamps in the ticket system and a monthly report to the steering group, so every change above is measured against this baseline.</p>
+            <dl class="r-rec-meta">
+              <div><dt>Owner</dt><dd>Service operations lead</dd></div>
+              <div><dt>Timing</dt><dd>From Q1 2027</dd></div>
+              <div><dt>Effort</dt><dd><span class="r-meter" data-n="1"><i></i><i></i><i></i></span>Low</dd></div>
+              <div><dt>Impact</dt><dd><span class="r-meter" data-n="2"><i></i><i></i><i></i></span>Enabler</dd></div>
+            </dl>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <!-- 8 · ROADMAP. A quarter grid drawn with CSS grid: each row is its own
+         grid with the same columns, bars placed by --from / --to. -->
+    <section id="roadmap">
+      <header class="r-head">
+        <p class="r-kicker"><b>06</b> Roadmap and next steps</p>
+        <h2>2027, quarter by quarter</h2>
+        <p class="r-lede">The quick wins start together in Q1; the larger build waits for its discovery, and the measurement runs under all of it.</p>
+      </header>
+      <div class="r-gantt">
+        <div class="r-g-row r-g-headrow"><span class="r-g-head">Recommendation</span><span class="r-g-head">Q1</span><span class="r-g-head">Q2</span><span class="r-g-head">Q3</span><span class="r-g-head">Q4</span></div>
+        <div class="r-g-row"><span class="r-g-name">1 &middot; Status from tracking<small>Head of Customer Service</small></span><span class="r-g-bar is-soft" style="--from: 2; --to: 3"><span>Pilot</span></span><span class="r-g-bar" style="--from: 3; --to: 5"><span>Roll-out, all customers</span></span></div>
+        <div class="r-g-row"><span class="r-g-name">2 &middot; Facts at intake<small>Service operations lead</small></span><span class="r-g-bar" style="--from: 2; --to: 3"><span>Forms live</span></span></div>
+        <div class="r-g-row"><span class="r-g-name">3 &middot; Routing by type<small>Team leads</small></span><span class="r-g-bar" style="--from: 2; --to: 4"><span>Rules and queues</span></span></div>
+        <div class="r-g-row"><span class="r-g-name">4 &middot; One case view<small>IT product owner, CRM</small></span><span class="r-g-bar is-soft" style="--from: 3; --to: 4"><span>Discovery</span></span><span class="r-g-bar" style="--from: 4; --to: 6"><span>Build and launch</span></span></div>
+        <div class="r-g-row"><span class="r-g-name">5 &middot; Measurement<small>Service operations lead</small></span><span class="r-g-bar" style="--from: 2; --to: 6"><span>Baseline, then monthly reporting</span></span></div>
+      </div>
+      <p class="r-gantt-key"><span><i></i>Delivery</span><span><i class="is-soft"></i>Pilot or discovery</span></p>
+
+      <div class="r-next">
+        <p class="r-label">The next 30 days</p>
+        <ul class="r-checks">
+          <li><span>Steering group reviews this draft and decides on the recommendations</span><span class="r-who">Steering group</span><span class="r-date">27 Nov</span></li>
+          <li><span>Name an owner for each recommendation</span><span class="r-who">COO</span><span class="r-date">4 Dec</span></li>
+          <li><span>Start the handling-time baseline in the ticket system</span><span class="r-who">Service operations</span><span class="r-date">7 Dec</span></li>
+          <li><span>Agree the required intake fields for claims and customs</span><span class="r-who">Claims team</span><span class="r-date">11 Dec</span></li>
+          <li><span>Grant read access to tracking data for the pilot</span><span class="r-who">IT</span><span class="r-date">11 Dec</span></li>
+        </ul>
+      </div>
+      <div class="r-decisions">
+        <p class="r-label">Decisions needed on 27 November</p>
+        <ol>
+          <li>Adopt the five recommendations as the 2027 service programme.</li>
+          <li>Fund the Q1 pilot for recommendation 1 and the discovery for recommendation 4.</li>
+          <li>Report handling time to the steering group monthly from January.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 9 · APPENDIX. Reference matter in smaller type: still 16px (~7.5pt),
+         which is the practical floor for print. -->
+    <section id="appendix" class="r-appendix">
+      <header class="r-head">
+        <p class="r-kicker"><b>A</b> Appendix</p>
+        <h2>Glossary and method</h2>
+      </header>
+      <div class="r-two">
+        <div>
+          <p class="r-label">Glossary</p>
+          <dl class="r-glossary">
+            <dt>Case</dt><dd>One customer request, from first contact to close, in any channel.</dd>
+            <dt>Handling time</dt><dd>Minutes a person spends on a case. Excludes time a case waits in a queue.</dd>
+            <dt>Re-contact</dt><dd>A second contact about the same consignment within 14 days.</dd>
+            <dt>Case type</dt><dd>One of seven classes assigned from the subject, the form and the first reply.</dd>
+            <dt>Consignment</dt><dd>One shipment under one booking reference.</dd>
+            <dt>Disruption week</dt><dd>A week in which more than 5% of consignments were delayed by a network event.</dd>
+            <dt>FTE</dt><dd>Full-time equivalent: 1,600 productive hours a year.</dd>
+            <dt>Recoverable time</dt><dd>Handling time that a change in process or tooling could remove without lowering the quality of the answer.</dd>
+          </dl>
+        </div>
+        <div class="r-method">
+          <h4>Classification</h4>
+          <p>All 41,200 cases in the export were classified by rules on the subject line and form, then checked by hand on a random 5% sample. Agreement between rules and reviewers was 94%; disagreements went to the reviewer's class.</p>
+          <h4>The timed sample</h4>
+          <p>320 cases were followed from first read to close by two analysts sitting with the team, 40 to 50 per case type and stratified by channel. Steps were timed to the minute and coded into the seven steps of Figure 1.</p>
+          <h4>Weighting</h4>
+          <p>Sample times per case type were weighted to each type's share of the export, so the 46-minute average reflects the year's actual mix rather than the sample's.</p>
+          <h4>Recoverable time</h4>
+          <p>Estimated step by step: chasing and look-ups that the recommended changes remove, less a 20% allowance for exceptions. The 9,800-hour figure is the sum across case types, rounded to the nearest hundred; we would quote it as 8,500 to 11,000 hours.</p>
+          <h4>What we did not measure</h4>
+          <p>Customer satisfaction by case type, and the cost of errors in answers. Both are worth adding to the measurement in recommendation 5.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10 · BACK PAGE. page-contact (styles.css) gives the flex column; the
+         contact block sits on the bottom margin by margin-top: auto. Only
+         example.com details, and roles rather than invented people. -->
+    <section id="back" class="page-contact r-back" data-folio="off">
+      <div class="cover-mark" role="img" aria-label="Logo"></div>
+      <div class="r-back-about">
+        <p>Example Advisory helps operations teams find the time they lose between systems, and give it back to their customers.</p>
+      </div>
+      <div class="r-contact">
+        <div>
+          <p class="r-label">Engagement lead</p>
+          <p><a href="mailto:engagement@example.com">engagement@example.com</a><br>+1 555 0100</p>
+        </div>
+        <div>
+          <p class="r-label">Office</p>
+          <p>Example Advisory<br>1 Example Street<br>Example City</p>
+        </div>
+        <div>
+          <p class="r-label">Online</p>
+          <p><a href="https://example.com">example.com</a></p>
+        </div>
+      </div>
+      <p class="r-legal">Confidential. Prepared for Fabrikam Freight and not to be shared beyond its steering group without the written consent of Example Advisory. Version 0.9, draft for review, 11 November 2026. All figures are from the sources named in this report and are rounded. &copy; 2026 Example Advisory.</p>
+    </section>
+
+    <!-- SLIDES:END -->
+
+  </div>
+</div>
+
+<script src="../../shared/vendor/reveal/reveal.js"></script>
+<script src="../../shared/vendor/reveal/notes.js"></script>
+<script>
+  Reveal.initialize({
+    hash: true,
+    transition: 'fade',
+    transitionSpeed: 'default',
+    backgroundTransition: 'fade',
+    controls: false,
+    progress: false,
+    slideNumber: false,
+    center: true,
+    margin: 0,
+    width: 1280,
+    height: 720,
+    plugins: [ RevealNotes ],
+  });
+</script>
+<script src="../../shared/scripts.js"></script>
+
+</body>
+</html>

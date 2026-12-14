@@ -1,0 +1,20 @@
+/* ============================================================
+   This project's own slide styles
+   ------------------------------------------------------------
+   OWNED BY THE PROJECT, not by the runtime: `decks init` writes it once
+   and `decks update` never touches it. styles.css imports it right after
+   the theme, so everything here is available in every deck.
+
+   This is where a slide the examples do not cover gets its CSS — a
+   timeline, a 2x2, a terminal card (shared/docs/slides/INSPIRATION.md has
+   ideas). The rules that keep it working everywhere:
+
+   · Colours through tokens only — var(--brand), var(--ink), var(--body),
+     var(--muted), var(--elevated), var(--f08) and the rest (see "Tokens"
+     in shared/docs/DECKS.md) — so it works on both surfaces and in every
+     theme. Press T to check.
+   · Name classes after the component (.timeline, .timeline-item), not the
+     deck: the next deck may want it too, and then it becomes a partial.
+   · Imported BEFORE styles.css's own rules, so to change a shared
+     component, out-specify it (.reveal .my-thing) rather than repeat it.
+   ============================================================ */

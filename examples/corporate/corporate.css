@@ -1,0 +1,890 @@
+/* ============================================================
+   Example: a classic corporate / advisory deck — its own layout CSS
+   ------------------------------------------------------------
+   Linked by index.html after shared/styles.css and the theme. Everything
+   here is scoped under html[data-example="corporate"], so it cannot leak
+   into another deck, and every colour is a token from the theme
+   (theme/theme.css) — press T and the whole deck flips.
+
+   In a project this CSS would live in shared/project.css (DECKS.md:
+   "the CSS for slides you build"). It is a separate file here only
+   because an example must not touch the project's own files.
+
+   THE FRAME. Every content slide is <section class="cx"> laid out on the
+   full 1280x720 canvas: the section's padding is ours (0 from Reveal's
+   2rem 3rem), it is min-height 720px so the footer can sit on the bottom
+   edge, and it is NOT a fixed height — content that runs long makes the
+   section taller, which is exactly what `decks check --visual` measures.
+   A fixed height would hide the overflow from the sweep.
+
+     .cx-track   the section tracker (top left; the theme's corner mark
+                 sits top right on the same line)
+     .cx-title   the ACTION TITLE: a full-sentence takeaway, two lines max
+     .cx-body    the payload
+     .cx-foot    source line + footnote (left) and the page number (right)
+
+   Vertical budget with a two-line title: the body has ~470px; with one
+   line, ~510px. Count before you add a row.
+   ============================================================ */
+
+/* The display face for titles only: Source Serif 4 (OFL, fonts/). The
+   theme's text face (--font-sans, Source Sans 3) does everything else. */
+@font-face { font-family: "Source Serif 4"; font-style: normal; font-weight: 600; font-display: swap;
+  src: url(fonts/source-serif-4-latin-600-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Source Serif 4"; font-style: normal; font-weight: 600; font-display: swap;
+  src: url(fonts/source-serif-4-latin-ext-600-normal.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+html[data-example="corporate"] {
+  --cx-serif: "Source Serif 4", Georgia, serif;
+  --cx-x: 64px;            /* the side margin, every slide */
+  --cx-r: calc(4px * var(--radius-k) / 0.4);
+}
+
+/* ---------- the frame ---------- */
+[data-example="corporate"] .reveal .slides section.cx {
+  min-height: 720px !important;   /* reveal.css zeroes it under center: true, with !important */
+  padding: 0 var(--cx-x);         /* sides only: see .cx-track for the top */
+  box-sizing: border-box;
+  text-align: left;
+  font-size: 18px;
+  line-height: 1.45;
+  color: var(--body);
+}
+/* A vertical stack is a wrapper, not a slide: no frame of its own. */
+[data-example="corporate"] .reveal .slides section.stack { padding: 0; }
+
+[data-example="corporate"] .reveal .cx p,
+[data-example="corporate"] .reveal .cx ul,
+[data-example="corporate"] .reveal .cx ol { margin: 0; }
+[data-example="corporate"] .reveal .cx ul {
+  display: block;
+  list-style: none;
+  padding: 0;
+}
+[data-example="corporate"] .reveal .cx a { color: inherit; text-decoration: none; }
+
+/* ---------- the tracker: where are we in the story ----------
+   Static markup per slide: the current section carries .is-on. Links are
+   bare #id (never #/id), so they survive into the PDF as real links. */
+/* The top margin is the tracker's own padding, so a slide without a
+   tracker (the cover, the close) starts at the very top. Print keeps each
+   slide's padding as it is on screen, so either place works on paper. */
+[data-example="corporate"] .reveal .cx-track {
+  display: flex;
+  gap: 4px;
+  box-sizing: content-box;
+  padding-top: 30px;
+  height: 29px;               /* the corner mark's height: one line with it */
+  align-items: center;
+  font-family: var(--font-label);
+  font-size: 12px;
+  font-weight: var(--w-strong);
+  letter-spacing: calc(0.12em * var(--label-k));
+  text-transform: uppercase;
+}
+[data-example="corporate"] .reveal .cx-track a {
+  color: var(--subtle);
+  padding: 4px 10px;
+  border-bottom: 2px solid var(--f08);
+}
+[data-example="corporate"] .reveal .cx-track a.is-on {
+  color: var(--ink);
+  border-bottom-color: var(--brand);
+}
+
+/* ---------- the action title ---------- */
+[data-example="corporate"] .reveal h2.cx-title {
+  margin: 22px 0 0;
+  padding-bottom: 18px;
+  padding-right: 72px;        /* the text stays clear of the corner mark's column */
+  border-bottom: 1px solid var(--f16);
+  font-family: var(--cx-serif);
+  font-size: 31px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.005em;
+  text-transform: none;
+  color: var(--ink);
+}
+[data-example="corporate"] .reveal .cx-body { margin-top: 26px; }
+
+/* ---------- the footer: source, footnote, page ---------- */
+[data-example="corporate"] .reveal .cx-foot {
+  position: absolute;         /* the section is 720 tall, so this is the slide edge */
+  left: var(--cx-x);
+  right: var(--cx-x);
+  bottom: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 32px;
+  padding-top: 9px;
+  border-top: 1px solid var(--f12);
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--subtle);
+}
+[data-example="corporate"] .reveal .cx-foot b { color: var(--muted); font-weight: var(--w-strong); }
+[data-example="corporate"] .reveal .cx-foot .cx-conf {
+  white-space: nowrap;
+  font-family: var(--font-label);
+  letter-spacing: calc(0.08em * var(--label-k));
+  text-transform: uppercase;
+  font-size: 11px;
+}
+/* The page number counts itself: a CSS counter over the slides, so
+   reordering, adding or skipping a slide (Reveal deletes a skipped one)
+   never leaves a stale number. Backups carry their own label instead
+   (data-page="A1"), since they are outside the count. */
+[data-example="corporate"] .reveal .slides { counter-reset: cx-page; }
+[data-example="corporate"] .reveal .slides section:not(.stack) { counter-increment: cx-page; }
+[data-example="corporate"] .reveal .cx-page::before { content: counter(cx-page); }
+[data-example="corporate"] .reveal .cx-page[data-page]::before { content: attr(data-page); }
+[data-example="corporate"] .reveal .cx-page {
+  min-width: 28px;
+  text-align: right;
+  font-weight: var(--w-strong);
+  color: var(--muted);
+}
+[data-example="corporate"] .reveal sup { font-size: 0.65em; line-height: 0; }
+
+/* ---------- the "Preliminary" sticker ---------- */
+[data-example="corporate"] .reveal .cx-sticker {
+  position: absolute;
+  top: 98px;
+  right: var(--cx-x);
+  padding: 5px 12px;
+  border: 2px solid var(--warn);
+  border-radius: var(--cx-r);
+  transform: rotate(-4deg);
+  color: var(--warn);
+  font-family: var(--font-label);
+  font-size: 13px;
+  font-weight: var(--w-heavy);
+  letter-spacing: calc(0.16em * var(--label-k));
+  text-transform: uppercase;
+}
+
+/* ---------- small labels ---------- */
+[data-example="corporate"] .reveal .cx-label {
+  font-family: var(--font-label);
+  font-size: 12px;
+  font-weight: var(--w-strong);
+  letter-spacing: calc(0.12em * var(--label-k));
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ============================================================
+   1. Title slide — text left, the mark on a navy panel right
+   ============================================================ */
+[data-example="corporate"] .reveal .slides section.cx-cover {
+  min-height: 720px !important;   /* reveal.css zeroes it under center: true, with !important */
+  padding: 0;
+  text-align: left;
+}
+[data-example="corporate"] .reveal .cx-cover-text {
+  width: 700px;
+  padding: 118px 0 0 var(--cx-x);
+}
+[data-example="corporate"] .reveal .cx-cover-client {
+  font-family: var(--font-label);
+  font-size: 14px;
+  font-weight: var(--w-strong);
+  letter-spacing: calc(0.16em * var(--label-k));
+  text-transform: uppercase;
+  color: var(--brand-text);
+}
+[data-example="corporate"] .reveal .cx-cover h1 {
+  margin: 22px 0 0;
+  font-family: var(--cx-serif);
+  font-size: 54px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  color: var(--ink);
+}
+[data-example="corporate"] .reveal .cx-cover-sub {
+  margin-top: 22px;
+  max-width: 560px;
+  font-size: 22px;
+  line-height: 1.4;
+  color: var(--body);
+}
+[data-example="corporate"] .reveal .cx-cover-rule {
+  width: 72px;
+  height: 4px;
+  margin-top: 36px;
+  background: var(--brand);
+}
+[data-example="corporate"] .reveal .cx-cover-meta {
+  margin-top: 22px;
+  font-size: 17px;
+  color: var(--muted);
+}
+/* The bottom band: confidentiality and the firm, across the text column. */
+[data-example="corporate"] .reveal .cx-cover-band {
+  position: absolute;
+  left: var(--cx-x);
+  bottom: 40px;
+  width: 640px;
+  display: flex;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid var(--f16);
+  font-size: 13px;
+  color: var(--subtle);
+}
+[data-example="corporate"] .reveal .cx-cover-band b {
+  color: var(--bad-quiet);
+  font-family: var(--font-label);
+  font-weight: var(--w-strong);
+  letter-spacing: calc(0.1em * var(--label-k));
+  text-transform: uppercase;
+  font-size: 12px;
+}
+/* The panel is a DARK ISLAND (data-theme="dark" in the markup): inside it
+   every token is the dark palette, --mark included, so the white mark sits
+   on navy on a paper deck. On a dark deck it is a step up from the canvas. */
+[data-example="corporate"] .reveal .cx-cover-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 440px;
+  height: 720px;
+  background: var(--elevated);
+  border-left: 6px solid transparent;   /* the brand edge is drawn by ::before */
+}
+/* One element for the edge, so the bleed below can carry it past the slide
+   without a seam where a border would meet it. */
+[data-example="corporate"] .reveal .cx-cover-panel::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  width: 6px;
+  top: 0;
+  bottom: 0;
+  background: var(--brand);
+}
+/* BLEED. The slide is a 1280x720 canvas scaled into the window; a window of
+   another shape shows the page colour beside it, and a panel that stops at
+   the slide's edge then reads as a box with white beyond it. Like a print
+   bleed, the colour runs past the right, top and bottom edges: a spread
+   shadow in the panel's own colour, clipped so it never grows to the left,
+   and the brand edge carried up and down with it. Only on screen, live:
+   html.show-all is the overview grid (thumbnails side by side) and print,
+   where the slide is exactly its page. */
+html[data-example="corporate"]:not(.show-all) .reveal .cx-cover-panel {
+  box-shadow: 0 0 0 100vmax var(--elevated);
+  clip-path: inset(-100vmax -100vmax -100vmax 0);
+}
+html[data-example="corporate"]:not(.show-all) .reveal .cx-cover-panel::before {
+  top: -100vmax;
+  bottom: -100vmax;
+}
+/* THE MARK THAT MOVES. Drawn like .cover-mark (the theme's --mark as a
+   background), but positioned by us so Reveal's auto-animate can glide it:
+   the same data-id="cx-mark" on slide 1 (here, large) and slide 2 (in the
+   corner, exactly where the runtime's corner mark sits from slide 3 on). */
+[data-example="corporate"] .reveal .cx-mark {
+  position: absolute;
+  aspect-ratio: var(--mark-ratio);
+  background: var(--mark) center / contain no-repeat;
+}
+[data-example="corporate"] .reveal .cx-mark--hero {
+  top: 260px;
+  right: 150px;              /* centred in the 440px panel, past its 6px edge */
+  height: 150px;
+}
+[data-example="corporate"] .reveal .cx-mark--corner {
+  top: 32px;                 /* = the runtime corner mark: top 32px, right 40px, */
+  right: 40px;               /*   --mark-size x --mark-corner high               */
+  height: calc(var(--mark-size) * var(--mark-corner) * 1px);
+}
+[data-example="corporate"] .reveal .cx-cover-firm {
+  position: absolute;
+  right: 0;
+  width: 434px;
+  top: 440px;
+  text-align: center;
+  font-family: var(--font-label);
+  font-size: 15px;
+  font-weight: var(--w-strong);
+  letter-spacing: calc(0.22em * var(--label-k));
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+/* ============================================================
+   2. Agenda — numbered rows, each a real link to its section
+   ============================================================ */
+[data-example="corporate"] .reveal .cx-agenda { margin-top: 18px; }
+[data-example="corporate"] .reveal .cx-agenda a {
+  display: grid;
+  grid-template-columns: 72px 300px 1fr 80px;
+  align-items: baseline;
+  padding: 17px 0;
+  border-bottom: 1px solid var(--f12);
+}
+[data-example="corporate"] .reveal .cx-agenda-num {
+  font-family: var(--cx-serif);
+  font-size: 26px;
+  font-weight: 600;
+  color: var(--brand-text);
+}
+[data-example="corporate"] .reveal .cx-agenda-name {
+  font-size: 24px;
+  font-weight: var(--w-strong);
+  color: var(--ink);
+}
+[data-example="corporate"] .reveal .cx-agenda-desc { font-size: 18px; color: var(--muted); }
+[data-example="corporate"] .reveal .cx-agenda-page {
+  text-align: right;
+  font-size: 15px;
+  color: var(--subtle);
+}
+[data-example="corporate"] .reveal .cx-agenda a.cx-agenda--back .cx-agenda-num,
+[data-example="corporate"] .reveal .cx-agenda a.cx-agenda--back .cx-agenda-name { color: var(--muted); }
+
+/* ============================================================
+   3. Executive summary — the answer first, then three reasons
+   ============================================================ */
+[data-example="corporate"] .reveal .cx-answer {
+  padding: 20px 26px;
+  background: var(--surface);
+  border-left: 5px solid var(--brand);
+  border-radius: 0 var(--cx-r) var(--cx-r) 0;
+}
+[data-example="corporate"] .reveal .cx-answer p:not(.cx-label) {
+  margin-top: 6px;
+  font-size: 21px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+[data-example="corporate"] .reveal .cx-why {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 28px;
+  margin-top: 26px;
+}
+[data-example="corporate"] .reveal .cx-why-item { border-top: 3px solid var(--ink); padding-top: 14px; }
+[data-example="corporate"] .reveal .cx-why-num {
+  font-family: var(--cx-serif);
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--brand);
+}
+[data-example="corporate"] .reveal .cx-why-num small { font-size: 0.5em; color: var(--muted); margin-left: 4px; }
+[data-example="corporate"] .reveal .cx-why h3 {
+  margin: 10px 0 8px;
+  font-family: var(--font-sans);
+  font-size: 20px;
+  font-weight: var(--w-strong);
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+[data-example="corporate"] .reveal .cx-why li {
+  position: relative;
+  padding-left: 16px;
+  margin-top: 5px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+[data-example="corporate"] .reveal .cx-why li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.6em;
+  width: 6px;
+  height: 6px;
+  background: var(--brand);
+}
+
+/* ============================================================
+   Charts — inline SVG, geometry in the markup, paint from here
+   ============================================================ */
+[data-example="corporate"] .reveal .cx-chart { display: block; width: 100%; height: auto; overflow: visible; }
+[data-example="corporate"] .reveal .cx-chart text {
+  font-family: var(--font-sans);
+  fill: var(--muted);
+  font-size: 15px;
+}
+[data-example="corporate"] .reveal .cx-chart .t-val { fill: var(--ink); font-weight: var(--w-strong); font-size: 16px; }
+[data-example="corporate"] .reveal .cx-chart .t-in { fill: var(--ink); }
+[data-example="corporate"] .reveal .cx-chart .t-on { fill: var(--on-brand); }
+[data-example="corporate"] .reveal .cx-chart .t-key { fill: var(--brand-text); font-weight: var(--w-heavy); }
+[data-example="corporate"] .reveal .cx-chart .t-note { font-size: 13px; fill: var(--subtle); }
+[data-example="corporate"] .reveal .cx-chart .axis { stroke: var(--f35); stroke-width: 1.5; }
+[data-example="corporate"] .reveal .cx-chart .grid { stroke: var(--f08); stroke-width: 1; }
+[data-example="corporate"] .reveal .cx-chart .bar { fill: var(--f28); }
+[data-example="corporate"] .reveal .cx-chart .bar--key { fill: var(--brand); }
+[data-example="corporate"] .reveal .cx-chart .bar--total { fill: var(--ink); }
+[data-example="corporate"] .reveal .cx-chart .bar--up { fill: var(--bad-quiet); }
+[data-example="corporate"] .reveal .cx-chart .ref { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 6 5; }
+[data-example="corporate"] .reveal .cx-chart .link { stroke: var(--f35); stroke-width: 1; stroke-dasharray: 3 3; }
+[data-example="corporate"] .reveal .cx-chart .gap { stroke: var(--brand); stroke-width: 2; fill: none; }
+[data-example="corporate"] .reveal .cx-chart .break { stroke: var(--canvas); stroke-width: 5; }
+
+[data-example="corporate"] .reveal .cx-split {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 40px;
+  align-items: start;
+}
+
+/* The key takeaway call-out. */
+[data-example="corporate"] .reveal .cx-callout {
+  padding: 22px 24px;
+  background: var(--brand-soft);
+  border-top: 4px solid var(--brand);
+  border-radius: 0 0 var(--cx-r) var(--cx-r);
+}
+[data-example="corporate"] .reveal .cx-callout .cx-label { color: var(--brand-text); }
+[data-example="corporate"] .reveal .cx-callout-lead {
+  margin-top: 8px !important;
+  font-family: var(--cx-serif);
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+}
+[data-example="corporate"] .reveal .cx-callout ul { margin-top: 16px; border-top: 1px solid var(--f16); padding-top: 10px; }
+[data-example="corporate"] .reveal .cx-callout li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 15px;
+}
+[data-example="corporate"] .reveal .cx-callout li b { color: var(--ink); white-space: nowrap; }
+
+/* KPI column beside the waterfall. */
+[data-example="corporate"] .reveal .cx-kpis { display: grid; gap: 18px; }
+[data-example="corporate"] .reveal .cx-kpi { padding: 14px 0 16px; border-bottom: 1px solid var(--f12); }
+[data-example="corporate"] .reveal .cx-kpi-num {
+  font-family: var(--cx-serif);
+  font-size: 42px;
+  font-weight: 600;
+  line-height: 1.05;
+  color: var(--ink);
+}
+[data-example="corporate"] .reveal .cx-kpi--key .cx-kpi-num { color: var(--brand); }
+[data-example="corporate"] .reveal .cx-kpi p:not(.cx-label) { margin-top: 4px; font-size: 15px; color: var(--muted); }
+
+/* ============================================================
+   Tables — the comparison (Harvey balls), next steps, appendix
+   Scoped through .reveal: Reveal's own table rules are (0,1,2).
+   ============================================================ */
+[data-example="corporate"] .reveal table.cx-table {
+  width: 100%;
+  margin: 0;
+  border-collapse: separate;      /* lets a row fade in whole */
+  border-spacing: 0;
+  font-size: 17px;
+}
+[data-example="corporate"] .reveal table.cx-table th,
+[data-example="corporate"] .reveal table.cx-table td {
+  padding: 11px 14px;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--f12);
+  color: var(--body);
+}
+[data-example="corporate"] .reveal table.cx-table th {
+  padding-top: 0;
+  border-bottom: 2px solid var(--ink);
+  font-family: var(--font-label);
+  font-size: 12px;
+  font-weight: var(--w-strong);
+  letter-spacing: calc(0.1em * var(--label-k));
+  text-transform: uppercase;
+  color: var(--muted);
+  vertical-align: bottom;
+}
+[data-example="corporate"] .reveal table.cx-table td b { color: var(--ink); font-weight: var(--w-strong); }
+[data-example="corporate"] .reveal table.cx-table .c { text-align: center; }
+[data-example="corporate"] .reveal table.cx-table .r { text-align: right; }
+[data-example="corporate"] .reveal table.cx-table td.small { font-size: 15px; color: var(--muted); }
+[data-example="corporate"] .reveal table.cx-table tr.is-rec td { background: var(--brand-soft); }
+[data-example="corporate"] .reveal table.cx-table tr.is-rec td:first-child { box-shadow: inset 4px 0 0 var(--brand); }
+[data-example="corporate"] .reveal .cx-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: var(--cx-r);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-family: var(--font-label);
+  font-size: 10.5px;
+  font-weight: var(--w-heavy);
+  letter-spacing: calc(0.1em * var(--label-k));
+  text-transform: uppercase;
+  vertical-align: 2px;
+}
+/* Harvey balls: <svg class="hb"><use href="#hb3"/></svg>, the symbols in the
+   hidden <svg> at the top of <body>, painted with currentColor. */
+[data-example="corporate"] .reveal svg.hb {
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+  color: var(--ink);
+}
+[data-example="corporate"] .reveal .cx-legend {
+  display: flex;
+  gap: 22px;
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--subtle);
+}
+[data-example="corporate"] .reveal .cx-legend span { display: inline-flex; align-items: center; gap: 6px; }
+[data-example="corporate"] .reveal .cx-legend svg.hb { width: 16px; height: 16px; color: var(--muted); }
+
+/* ============================================================
+   2x2 prioritisation matrix
+   ============================================================ */
+[data-example="corporate"] .reveal .cx-matrix { display: grid; grid-template-columns: 640px 1fr; gap: 36px; align-items: start; }
+[data-example="corporate"] .reveal .cx-chart .quad { fill: var(--surface); }
+[data-example="corporate"] .reveal .cx-chart .quad--win { fill: var(--brand-soft); }
+[data-example="corporate"] .reveal .cx-chart .t-quad {
+  font-family: var(--font-label);
+  font-size: 12px;
+  font-weight: var(--w-strong);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  fill: var(--subtle);
+}
+[data-example="corporate"] .reveal .cx-chart .t-quad--win { fill: var(--brand-text); }
+[data-example="corporate"] .reveal .cx-chart .dot { fill: var(--ink); }
+[data-example="corporate"] .reveal .cx-chart .dot--win { fill: var(--brand); }
+[data-example="corporate"] .reveal .cx-chart .t-dot { fill: var(--canvas); font-size: 13px; font-weight: var(--w-heavy); }
+[data-example="corporate"] .reveal .cx-chart .start-here { fill: none; stroke: var(--brand); stroke-width: 2.5; stroke-dasharray: 8 6; }
+[data-example="corporate"] .reveal .cx-key li {
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--f08);
+  font-size: 16px;
+}
+[data-example="corporate"] .reveal .cx-key li.cx-key-head {
+  padding-top: 12px;
+  border-bottom: 0;
+}
+[data-example="corporate"] .reveal .cx-key li.cx-key-head:first-child { padding-top: 0; }
+[data-example="corporate"] .reveal .cx-key .n { font-weight: var(--w-heavy); color: var(--muted); }
+[data-example="corporate"] .reveal .cx-key .v { font-weight: var(--w-strong); color: var(--ink); }
+[data-example="corporate"] .reveal .cx-key .is-win .n,
+[data-example="corporate"] .reveal .cx-key .is-win .v { color: var(--brand-text); }
+
+/* ============================================================
+   Process chevrons
+   ============================================================ */
+[data-example="corporate"] .reveal .cx-chevrons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+[data-example="corporate"] .reveal .cx-chev-head {
+  height: 74px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 34px 0 40px;
+  background: var(--ink);
+  color: var(--canvas);
+  clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 50%, calc(100% - 26px) 100%, 0 100%, 26px 50%);
+}
+[data-example="corporate"] .reveal .cx-chev:first-child .cx-chev-head {
+  padding-left: 22px;
+  clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 50%, calc(100% - 26px) 100%, 0 100%);
+}
+[data-example="corporate"] .reveal .cx-chev--on .cx-chev-head { background: var(--brand); color: var(--on-brand); }
+[data-example="corporate"] .reveal .cx-chev-head b { font-size: 21px; font-weight: var(--w-strong); }
+[data-example="corporate"] .reveal .cx-chev-head span {
+  font-family: var(--font-label);
+  font-size: 12px;
+  letter-spacing: calc(0.12em * var(--label-k));
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+[data-example="corporate"] .reveal .cx-chev-body { padding: 18px 18px 0 22px; }
+[data-example="corporate"] .reveal .cx-chev-body p.cx-chev-goal { font-size: 17px; font-weight: var(--w-strong); color: var(--ink); line-height: 1.35; }
+[data-example="corporate"] .reveal .cx-chev-body li {
+  position: relative;
+  padding-left: 14px;
+  margin-top: 8px;
+  font-size: 15.5px;
+  line-height: 1.4;
+}
+[data-example="corporate"] .reveal .cx-chev-body li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  width: 5px;
+  height: 5px;
+  background: var(--muted);
+}
+[data-example="corporate"] .reveal .cx-chev-out {
+  margin-top: 16px !important;
+  margin-left: 22px !important;
+  margin-right: 18px !important;
+  padding-top: 10px;
+  border-top: 1px solid var(--f16);
+  font-size: 14.5px;
+  color: var(--muted);
+}
+[data-example="corporate"] .reveal .cx-chev-out b { color: var(--ink); }
+
+/* ============================================================
+   Roadmap (Gantt) — a grid: a label column and eight quarters.
+   Bars are placed with .gs-N (start quarter) and .gw-N (span), so the
+   markup carries no inline styles.
+   ============================================================ */
+[data-example="corporate"] .reveal .cx-gantt {
+  display: grid;
+  grid-template-columns: 250px repeat(8, 1fr);
+  row-gap: 0;
+  font-size: 15px;
+}
+[data-example="corporate"] .reveal .cx-gantt > * { grid-row: var(--row); }
+[data-example="corporate"] .reveal .g-year {
+  padding: 0 0 4px 8px;
+  border-left: 1px solid var(--f16);
+  font-weight: var(--w-strong);
+  color: var(--ink);
+  font-size: 15px;
+}
+[data-example="corporate"] .reveal .g-q {
+  padding: 4px 0 8px 8px;
+  border-left: 1px solid var(--f12);
+  border-bottom: 2px solid var(--ink);
+  font-size: 13px;
+  color: var(--subtle);
+}
+[data-example="corporate"] .reveal .g-head-blank { border-bottom: 2px solid var(--ink); }
+[data-example="corporate"] .reveal .g-label {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  height: 50px;
+  border-bottom: 1px solid var(--f08);
+  font-weight: var(--w-strong);
+  color: var(--ink);
+}
+[data-example="corporate"] .reveal .g-label small { display: block; font-weight: 400; color: var(--subtle); font-size: 13px; }
+[data-example="corporate"] .reveal .g-lane {
+  grid-column: 2 / -1;
+  height: 50px;
+  border-bottom: 1px solid var(--f08);
+  background-image: linear-gradient(to right, var(--f08) 1px, transparent 1px);
+  background-size: 12.5% 100%;
+}
+[data-example="corporate"] .reveal .g-bar {
+  align-self: center;
+  height: 24px;
+  margin: 0 3px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border-radius: var(--cx-r);
+  background: var(--f22);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: var(--w-strong);
+  white-space: nowrap;
+  overflow: hidden;
+}
+[data-example="corporate"] .reveal .g-bar--key { background: var(--brand); color: var(--on-brand); }
+[data-example="corporate"] .reveal .g-bar--thin { height: 8px; padding: 0; background: var(--ink); }
+[data-example="corporate"] .reveal .g-ms {
+  align-self: center;
+  justify-self: end;
+  width: 14px;
+  height: 14px;
+  margin-right: -7px;
+  transform: rotate(45deg);
+  background: var(--ink);
+  z-index: 1;
+}
+[data-example="corporate"] .reveal .g-ms--key { background: var(--brand); }
+[data-example="corporate"] .reveal .g-ramp {
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-left: 1px solid var(--f08);
+  font-weight: var(--w-strong);
+  color: var(--ink);
+  background: var(--surface);
+}
+[data-example="corporate"] .reveal .g-ramp--end { background: var(--brand-soft); color: var(--brand-text); }
+[data-example="corporate"] .reveal .g-ramp-label { background: var(--surface); height: 46px; display: flex; align-items: center; padding-left: 10px; font-weight: var(--w-strong); color: var(--ink); }
+[data-example="corporate"] .reveal .cx-gantt-legend { display: flex; gap: 22px; margin-top: 12px; font-size: 13.5px; color: var(--subtle); }
+[data-example="corporate"] .reveal .cx-gantt-legend i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; background: var(--f22); }
+[data-example="corporate"] .reveal .cx-gantt-legend i.k { background: var(--brand); }
+[data-example="corporate"] .reveal .cx-gantt-legend i.m { background: var(--ink); transform: rotate(45deg) scale(0.8); }
+
+[data-example="corporate"] .reveal .gs-1 { grid-column-start: 2; }
+[data-example="corporate"] .reveal .gs-2 { grid-column-start: 3; }
+[data-example="corporate"] .reveal .gs-3 { grid-column-start: 4; }
+[data-example="corporate"] .reveal .gs-4 { grid-column-start: 5; }
+[data-example="corporate"] .reveal .gs-5 { grid-column-start: 6; }
+[data-example="corporate"] .reveal .gs-6 { grid-column-start: 7; }
+[data-example="corporate"] .reveal .gs-7 { grid-column-start: 8; }
+[data-example="corporate"] .reveal .gs-8 { grid-column-start: 9; }
+[data-example="corporate"] .reveal .gw-1 { grid-column-end: span 1; }
+[data-example="corporate"] .reveal .gw-2 { grid-column-end: span 2; }
+[data-example="corporate"] .reveal .gw-3 { grid-column-end: span 3; }
+[data-example="corporate"] .reveal .gw-4 { grid-column-end: span 4; }
+[data-example="corporate"] .reveal .gw-5 { grid-column-end: span 5; }
+[data-example="corporate"] .reveal .gw-6 { grid-column-end: span 6; }
+[data-example="corporate"] .reveal .gw-7 { grid-column-end: span 7; }
+[data-example="corporate"] .reveal .gw-8 { grid-column-end: span 8; }
+[data-example="corporate"] .reveal .gr-1 { --row: 1; } [data-example="corporate"] .reveal .gr-2 { --row: 2; } [data-example="corporate"] .reveal .gr-3 { --row: 3; }
+[data-example="corporate"] .reveal .gr-4 { --row: 4; } [data-example="corporate"] .reveal .gr-5 { --row: 5; } [data-example="corporate"] .reveal .gr-6 { --row: 6; }
+[data-example="corporate"] .reveal .gr-7 { --row: 7; } [data-example="corporate"] .reveal .gr-8 { --row: 8; } [data-example="corporate"] .reveal .gr-9 { --row: 9; }
+
+/* ============================================================
+   Next steps — decisions box and the action table
+   ============================================================ */
+[data-example="corporate"] .reveal .cx-next { display: grid; grid-template-columns: 330px 1fr; gap: 36px; align-items: start; }
+[data-example="corporate"] .reveal .cx-decide {
+  padding: 20px 22px;
+  background: var(--surface);
+  border-top: 4px solid var(--ink);
+}
+[data-example="corporate"] .reveal .cx-decide ol { counter-reset: cx-d; margin: 10px 0 0; padding: 0; display: block; }
+[data-example="corporate"] .reveal .cx-decide li {
+  counter-increment: cx-d;
+  position: relative;
+  padding: 10px 0 10px 40px;
+  border-top: 1px solid var(--f12);
+  font-size: 16.5px;
+  line-height: 1.35;
+  color: var(--ink);
+  list-style: none;
+}
+[data-example="corporate"] .reveal .cx-decide li::before {
+  content: counter(cx-d);
+  position: absolute;
+  left: 0;
+  top: 9px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: 14px;
+  font-weight: var(--w-heavy);
+}
+[data-example="corporate"] .reveal .cx-status {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--cx-r);
+  border: 1px solid var(--f22);
+  font-size: 12.5px;
+  font-weight: var(--w-strong);
+  color: var(--muted);
+  white-space: nowrap;
+}
+[data-example="corporate"] .reveal .cx-status--go { border-color: var(--ok); color: var(--ok); }
+[data-example="corporate"] .reveal .cx-status--due { border-color: var(--warn); color: var(--warn); }
+
+/* ============================================================
+   Closing slide — the runtime's .slide-outro, re-dressed
+   ============================================================ */
+[data-example="corporate"] .reveal .slides section.slide-outro.cx-close {
+  min-height: 720px !important;   /* reveal.css zeroes it under center: true, with !important */
+  padding: 0;
+}
+[data-example="corporate"] .reveal .cx-close .cover-mark { margin: 0 auto 34px; }
+[data-example="corporate"] .reveal .cx-close h2 {
+  margin: 0;
+  font-family: var(--cx-serif);
+  font-size: 46px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+[data-example="corporate"] .reveal .cx-close p {
+  margin-top: 14px;
+  font-size: 20px;
+  color: var(--muted);
+}
+[data-example="corporate"] .reveal .cx-close .cx-close-contact {
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--f16);
+  font-size: 16px;
+  color: var(--subtle);
+}
+[data-example="corporate"] .reveal .cx-close .cx-close-contact a { color: var(--brand-text); }
+
+/* ============================================================
+   Appendix
+   ============================================================ */
+[data-example="corporate"] .reveal .cx-sources { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px 28px; }
+[data-example="corporate"] .reveal .cx-source {
+  padding: 16px 20px;
+  border: 1px solid var(--f16);
+  border-left: 4px solid var(--ink);
+  border-radius: 0 var(--cx-r) var(--cx-r) 0;
+  background: var(--elevated);
+}
+[data-example="corporate"] .reveal .cx-source h3 {
+  margin: 0 0 6px;
+  font-family: var(--font-sans);
+  font-size: 19px;
+  font-weight: var(--w-strong);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+[data-example="corporate"] .reveal .cx-source p { font-size: 15.5px; line-height: 1.4; }
+[data-example="corporate"] .reveal .cx-source .cx-label { margin-bottom: 4px; }
+[data-example="corporate"] .reveal .cx-reconcile {
+  margin-top: 22px !important;
+  padding: 12px 18px;
+  background: var(--surface);
+  font-size: 16px;
+  color: var(--ink);
+}
+
+[data-example="corporate"] .reveal .cx-two { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; }
+[data-example="corporate"] .reveal .cx-two h3 {
+  margin: 0 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--ink);
+  font-family: var(--font-sans);
+  font-size: 18px;
+  font-weight: var(--w-strong);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+[data-example="corporate"] .reveal .cx-two li {
+  position: relative;
+  padding: 9px 0 9px 26px;
+  border-bottom: 1px solid var(--f08);
+  font-size: 17px;
+}
+[data-example="corporate"] .reveal .cx-two li::before {
+  position: absolute;
+  left: 2px;
+  top: 8px;
+  font-weight: var(--w-heavy);
+}
+[data-example="corporate"] .reveal .cx-two .pro li::before { content: "+"; color: var(--ok); }
+[data-example="corporate"] .reveal .cx-two .con li::before { content: "\2212"; color: var(--bad); }
+
+/* The Harvey-ball symbols' carrier: out of the layout entirely. */
+html[data-example="corporate"] .cx-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+/* A title that shares its line with the sticker stops short of it. */
+[data-example="corporate"] .reveal h2.cx-title--sticker { padding-right: 260px; }

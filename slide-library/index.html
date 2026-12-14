@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<!--
+  Presentation template
+  =====================
+  `decks new <name>` copies this file to <name>/index.html. Edit the slide
+  sections below. All styling lives in ../shared/styles.css and behaviour in
+  ../shared/scripts.js, so do NOT inline styles or rewrite those runtimes.
+
+  Building a slide? A handful of examples live in ../shared/slides/ (A in
+  the studio adds one); ../shared/docs/slides/INSPIRATION.md describes many
+  more kinds of slide to build from scratch. Slides go between the
+  SLIDES:START / SLIDES:END markers below.
+  (Never write a literal comment opener or closer inside this block. An HTML
+  comment ends at the first closing marker it meets, so a nested one shuts the
+  block early and the rest of the sentence renders as visible text in the
+  top-left corner of every slide in the deck.)
+-->
+<!-- THE DECK'S SURFACE. data-theme is the deck default: "dark" or "light"
+     (paper). Set it here once and every slide follows.
+       · One slide against the grain? Put data-theme on that <section>.
+       · Presenting and the room is wrong? T cycles light / dark / default.
+     THE DECK'S THEME (brand) is a separate choice: the project's default
+     (shared/theme.css), with nothing to add. Another brand is
+     data-brand="<name>" on the html tag AND a link to
+     ../shared/themes/<name>/theme.css after styles.css — Settings (,) in
+     the studio writes both.
+     THE FORMAT is a third choice: nothing means a 16:9 presentation. A
+     handout or one-pager is data-format="a4" (or a4-landscape, a3, letter,
+     …), a LinkedIn carousel data-format="carousel": every <section> is then
+     one fixed page, built from the page-* or card-* partials. -->
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Slide library</title>
+
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0d12'/%3E%3Crect x='7' y='11' width='18' height='13' rx='2' fill='%237c8cff'/%3E%3Crect x='10' y='7' width='15' height='2' rx='1' fill='%237c8cff' opacity='.6'/%3E%3C/svg%3E">
+
+  <link rel="stylesheet" href="../shared/vendor/reveal/reveal.css">
+  <link rel="stylesheet" href="../shared/vendor/reveal/black.css" id="theme">
+  <link rel="stylesheet" href="../shared/styles.css">
+</head>
+<body>
+
+<div class="reveal">
+  <div class="slides">
+
+    <!-- SLIDES:START -->
+
+<!-- The cover: the theme's mark, the talk's title, who is giving it.
+
+     THE FIRST SLIDE, BY CONVENTION, NOT BY RULE. Nothing in the runtime
+     depends on it being first; it is simply what a room should see while
+     people find their seats, so it says what the talk is and who is
+     giving it, and nothing else.
+
+     THE PIECES:
+       .slide-cover     on the <section>. On it, and on .slide-outro, the
+                        small corner mark every other slide carries is
+                        hidden: this slide shows the mark itself, larger
+       .cover-mark      the theme's wordmark (its mark-white.svg /
+                        mark-ink.svg), sized by the theme's --mark-size.
+                        Empty: the theme draws it, so a theme switch needs
+                        no edit here
+       .eyebrow         the occasion: an event, a client, a date
+       <h1>             the title; <span class="brand"> to accent a word
+       .cover-meta      the presenter (or presenters) and the date
+
+     LEFT-ALIGNED, ON PURPOSE. A centred title card reads as a poster; set
+     on the left it reads as the first page of an argument, and it lines up
+     with every eyebrow and headline that follows.
+
+     TWO LINES OF H1 AT MOST, broken by hand with <br>. A title that needs
+     three lines is a title plus a subtitle: put the second half in the
+     eyebrow or the meta line.
+
+     THE PEOPLE ARE REAL OR THEY ARE ABSENT. Names, roles and dates come
+     from the project's own instructions (CLAUDE.md / AGENTS.md) or the
+     user — never invented. -->
+<section class="slide-cover" data-transition="fade">
+  <div class="cover-mark" role="img" aria-label="Logo"></div>
+  <p class="eyebrow">Quarterly review &middot; March 2026</p>
+  <h1>A year of <span class="brand">fewer handoffs</span></h1>
+  <p class="cover-meta">Alex Example &middot; Head of Delivery</p>
+</section>
+
+    <section id="contents" class="slide-lib-contents" data-transition="fade">
+      <p class="eyebrow">shared/slides</p>
+      <h2>Slide library</h2>
+      <div class="lib-index">
+        <p class="lib-group">Examples</p>
+        <div class="lib-row">
+          <a class="lib-chip" href="#catchphrase">Statement</a>
+          <a class="lib-chip" href="#section-divider">Section divider</a>
+          <a class="lib-chip" href="#two-column">Two columns</a>
+          <a class="lib-chip" href="#offerings">Three cards</a>
+          <a class="lib-chip" href="#stat-row">Stat row</a>
+          <a class="lib-chip" href="#quote">Pull quote</a>
+        </div>
+      </div>
+      <p class="lib-note">A few examples of how a slide is built here &mdash; click one to jump to it. Many more kinds of slide are described in <b>shared/docs/slides/INSPIRATION.md</b>. Also: <a href="pages/">handout pages</a> &middot; <a href="social/">social cards</a>.</p>
+    </section>
+
+    <!-- ==== catchphrase.html ==== -->
+<section id="catchphrase" class="slide-catchphrase" data-transition="fade">
+  <p class="eyebrow">Product update &middot; Q3</p>
+  <h1>Ship the boring parts<br><span class="brand">faster</span></h1>
+  <p class="sub auto-reveal">Three changes to how we deliver, starting Monday.</p>
+</section>
+
+    <!-- ==== section-divider.html ==== -->
+<section id="section-divider" class="slide-divider" id="how-we-work" data-transition="fade">
+  <div class="section-num">CHAPTER 02</div>
+  <h2>How we work</h2>
+  <div class="accent-rule auto-reveal" data-auto-reveal-delay="420"></div>
+</section>
+
+    <!-- ==== two-column.html ==== -->
+<section id="two-column" data-transition="fade" data-auto-reveal-start="260" data-auto-reveal-step="240">
+  <div class="two-col">
+    <div>
+      <p class="eyebrow">Why this matters</p>
+      <h2>AI changes the shape of a delivery team</h2>
+      <p class="auto-reveal">When agents take on the boilerplate, senior judgement becomes the bottleneck &mdash; not typing. That shifts how we staff, estimate, and review.</p>
+    </div>
+    <div>
+      <ul class="agenda-list">
+        <li class="auto-reveal"><span class="agenda-num">&rarr;</span> Fewer, more senior engineers</li>
+        <li class="auto-reveal"><span class="agenda-num">&rarr;</span> Shorter feedback loops</li>
+        <li class="auto-reveal"><span class="agenda-num">&rarr;</span> Higher review bar</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+    <!-- ==== offerings.html ==== -->
+<section id="offerings" data-transition="fade">
+  <p class="eyebrow">What we offer</p>
+  <h2>Three core areas</h2>
+  <div class="offerings-grid">
+    <div class="offering-card auto-reveal" data-auto-reveal-delay="200">
+      <div class="num">01</div>
+      <h3>Discovery</h3>
+      <p>Two weeks with your team to map the work, find the bottleneck and size the fix.</p>
+    </div>
+    <div class="offering-card auto-reveal" data-auto-reveal-delay="420">
+      <div class="num">02</div>
+      <h3>Delivery</h3>
+      <p>A small team that builds the fix with yours &mdash; in production, measured, documented.</p>
+    </div>
+    <div class="offering-card auto-reveal" data-auto-reveal-delay="640">
+      <div class="num">03</div>
+      <h3>Support</h3>
+      <p>A standing hour a week after launch, until your team no longer needs it.</p>
+    </div>
+  </div>
+</section>
+
+    <!-- ==== stat-row.html ==== -->
+<section id="stat-row" data-transition="fade">
+  <p class="eyebrow">What changed</p>
+  <h2>After eight weeks.</h2>
+  <div class="stat-row">
+    <div class="stat auto-reveal" data-auto-reveal-delay="200">
+      <div class="stat-num"><span data-count-to="40">40</span><span class="stat-unit">%</span></div>
+      <p class="stat-label">Less handoff time</p>
+      <p class="stat-sub">Measured on the same 30 cases, before and after</p>
+    </div>
+    <div class="stat stat--brand auto-reveal" data-auto-reveal-delay="520">
+      <div class="stat-num"><span data-count-to="6">6</span><span class="stat-unit"> wks</span></div>
+      <p class="stat-label">To production</p>
+      <p class="stat-sub">First workflow live, not a demo</p>
+    </div>
+    <div class="stat auto-reveal" data-auto-reveal-delay="840">
+      <div class="stat-num">0</div>
+      <p class="stat-label">New systems bought</p>
+      <p class="stat-sub">Built against what was already there</p>
+    </div>
+  </div>
+</section>
+
+    <!-- ==== quote.html ==== -->
+<section id="quote" class="slide-quote" data-transition="fade">
+  <blockquote>The best way to predict the future is to invent it.</blockquote>
+  <p class="attribution auto-reveal" data-auto-reveal-delay="700">Alan Kay</p>
+</section>
+
+<!-- The closing slide: a last line, and where to find you.
+
+     THE LAST SLIDE, BY CONVENTION. It stays up while people ask questions,
+     so it carries what they need to follow up — and the theme's mark,
+     larger, in place of the small corner mark the other slides carry
+     (hidden on .slide-outro, as on .slide-cover). + Slide and skipping a
+     slide keep it last.
+
+     THE PIECES:
+       .slide-outro       on the <section>
+       .cover-mark        the theme's wordmark, as on the cover
+       .outro-tagline     one line: a thank-you, or the ask
+       .outro-contact     links with an icon each — mailto:, tel:, a site
+       .outro-address     the small print
+
+     REAL DETAILS OR PLACEHOLDERS, NEVER INVENTED ONES. A project replaces
+     this partial with its own (a file of the same name in a folder listed
+     in decks.json "partials") holding the real tagline and contact
+     details; until then hello@example.com stays and says it is an example.
+
+     Scope a link colour you add to `.reveal .outro-contact a`: Reveal ships
+     `.reveal a` at (0,1,1), which beats a bare single-class rule and renders
+     links browser-blue. -->
+<section class="slide-outro" data-transition="fade">
+  <div class="cover-mark" role="img" aria-label="Logo"></div>
+  <p class="outro-tagline">Thank you. Questions, and where to find us.</p>
+  <div class="outro-contact">
+    <a href="mailto:hello@example.com">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 4L12 13L2 4"/></svg>
+      hello@example.com
+    </a>
+    <a href="tel:+15550100">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+      +1 555 0100
+    </a>
+  </div>
+  <p class="outro-address">Example Co &middot; 1 Main Street &middot; Springfield</p>
+</section>
+
+    <!-- SLIDES:END -->
+
+  </div>
+</div>
+
+<script src="../shared/vendor/reveal/reveal.js"></script>
+<!-- Speaker view (press S). Notes live in <aside class="notes"> on a slide and
+     are hidden everywhere else — main view, overview grid and print. -->
+<script src="../shared/vendor/reveal/notes.js"></script>
+<script>
+  Reveal.initialize({
+    hash: true,
+    transition: 'fade',
+    transitionSpeed: 'default',
+    backgroundTransition: 'fade',
+    controls: false,
+    progress: false,
+    slideNumber: false,
+    center: true,
+    margin: 0,
+    width: 1280,
+    height: 720,
+    plugins: [ RevealNotes ],
+  });
+</script>
+<script src="../shared/scripts.js"></script>
+
+</body>
+</html>
