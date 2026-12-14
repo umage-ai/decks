@@ -1,6 +1,15 @@
 # Changelog
 
-## 0.1.0 — unreleased
+## 0.1.1 — 2026-12-14
+
+- Released from GitHub Actions through npm Trusted Publishing, with
+  provenance: a `v<version>` tag on main runs the checks and tests, then
+  publishes (`.github/workflows/publish.yml`).
+- The lockfile names the published viewer packages, so `npm ci` works on a
+  clone.
+- The test suite runs on Linux (zoom there is Ctrl+click).
+
+## 0.1.0 — 2026-12-14
 
 The deck system umage.ai has used for its client presentations since 2025,
 extracted into a tool anyone can install.
