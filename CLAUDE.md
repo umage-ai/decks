@@ -82,5 +82,12 @@ npm test                      # ~2.5 min: every studio/review flow + the align s
 node bin/decks.js check --visual   # the fold, both surfaces, with a studio running
 ```
 
-Releasing: bump `version` in `package.json`, a line in `CHANGELOG.md`,
-`npm pack --dry-run` to see exactly what ships, then `npm publish`.
+Releasing (`.github/workflows/publish.yml`): in a pull request, bump
+`version` in `package.json` and add its lines to `CHANGELOG.md` (`npm pack
+--dry-run` shows exactly what ships). Once it is merged, tag main:
+`git tag v<version> && git push origin v<version>`. The tag runs the checks
+and tests, publishes to npm through Trusted Publishing (no token, no 2FA
+code) and makes the GitHub release. A new Neutralino (`NEUTRALINO` in
+`tools/lib/viewer.js`, and the `optionalDependencies` to match) publishes
+the viewer packages first. Actions → Publish to npm → Run workflow is a
+dry run.
