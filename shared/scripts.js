@@ -651,19 +651,42 @@ var UMAGE_DECK_THEME = (function () {
     return next || null;
   }
 
-  /* The answer for one slide, ignoring the session override. */
+  /* The answer for one slide, ignoring the session override. A slide's own
+     surface sits in data-theme-own while T pins the deck (pinSlides). */
   function slideTheme(section) {
-    var own = section && section.getAttribute('data-theme');
+    var own = section && (section.getAttribute('data-theme-own') || section.getAttribute('data-theme'));
     return UMAGE_THEMES.indexOf(own) >= 0 ? own : UMAGE_DECK_THEME;
+  }
+
+  /* T IS A HARD PIN, AND THE SLIDE'S OWN data-theme HAD TO FOLLOW IT. Writing
+     the pin to <html> was not enough: a section carrying data-theme="dark"
+     is a dark island in the theme's CSS ([data-theme="light"]
+     [data-theme="dark"]), so on paper it kept white ink on the paper
+     background, all but invisible. While pinned, every slide with a surface of
+     its own takes the pin, its own value parked in data-theme-own; unpinned,
+     it gets it back. Only slides: a depicted phone (an element inside one)
+     stays dark on paper, as it should. */
+  function pinSlides(pin) {
+    document.querySelectorAll('.reveal .slides section[data-theme], .reveal .slides section[data-theme-own]').forEach(function (s) {
+      if (pin) {
+        if (!s.hasAttribute('data-theme-own')) s.setAttribute('data-theme-own', s.getAttribute('data-theme'));
+        s.setAttribute('data-theme', pin);
+      } else if (s.hasAttribute('data-theme-own')) {
+        s.setAttribute('data-theme', s.getAttribute('data-theme-own'));
+        s.removeAttribute('data-theme-own');
+      }
+    });
   }
 
   function apply() {
     var section = typeof Reveal !== 'undefined' && Reveal.getCurrentSlide
       ? Reveal.getCurrentSlide() : null;
+    var pin = override();
+    pinSlides(pin);
     // A page that goes against the grain carries its own surface on the
     // section; in the page view every page is on screen at once, so the root
     // keeps the document's default rather than following the current page.
-    var theme = override() || (UMAGE_FORMAT.view === 'pages' ? UMAGE_DECK_THEME : slideTheme(section));
+    var theme = pin || (UMAGE_FORMAT.view === 'pages' ? UMAGE_DECK_THEME : slideTheme(section));
     if (root.getAttribute('data-theme') === theme) return;
     root.setAttribute('data-theme', theme);
     /* Canvas-drawn ambience reads its colours from CSS once, not per frame. */
