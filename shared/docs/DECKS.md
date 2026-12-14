@@ -15,8 +15,9 @@ your-project/
 │   ├── scripts.js            # reveals, formats, live reload, …
 │   ├── theme.css             # YOURS: which theme is the default
 │   ├── project.css           # YOURS: the CSS for slides you build
+│   ├── local.css             # YOURS, in a decks repo: additions to a design from another repo
 │   ├── themes/default/       # the theme you start with; add your own beside it
-│   ├── slides/*.html         # example slides — paste, or A in the studio
+│   ├── slides/*.html         # example slides — paste, or + in the studio
 │   ├── docs/                 # this guide, the per-partial docs, INSPIRATION.md, TECHNIQUES.md
 │   ├── vendor/reveal/        # reveal.js, one version for every deck
 │   └── template.html         # what `decks new` starts from
@@ -44,7 +45,10 @@ own, your partials in a folder listed in `decks.json`.
   "private":  ["acme"],                // names that must never reach shared/slides
   "presenter": "Presented by Example Co · hello@example.com",  // the package README's sign-off
   "ignore":   ["shared/"],             // hidden from the studio's front page and switcher
-  "agent":    "codex"                  // the agent toolbar's CLI; false = off (default: claude)
+  "agent":    "codex",                 // the agent toolbar's CLI; false = off (default: claude)
+  "mode":     "decks",                 // hybrid (default) | design | decks: see below
+  "design":   "https://…/brand.git",   // a decks repo's design (a git URL, { git, ref }, or a list)
+  "extend":   false                    // a decks repo may not change its design
 }
 ```
 
@@ -58,7 +62,8 @@ run `decks check --visual`, and not commit.
 
 ```bash
 decks init                 # vendor the runtime, write decks.json, install the skills
-decks update [--force]     # bring shared/ up to the installed version
+decks update [--force]     # bring shared/ up to the installed version, and the design
+decks design [contribute]  # a decks repo: its design, its changes to it; send them back
 decks new <folder>         # a deck from the project's template
 decks studio [deck]        # live reload, Redline review, + Slide, Settings
 decks pdf <deck> [--notes] # the hand-over PDF / the speaker's copy
@@ -72,6 +77,75 @@ decks report <file>        # a print report (HTML) to an A4 PDF
 
 Chrome or Edge must be installed for `pdf`, `package`, `shoot`, `present`
 and `check --visual` (set `CHROME=<path>` if it is not found).
+
+### The design from another repo: design, decks and hybrid
+
+A project is one of three kinds, `decks.json` `"mode"`:
+
+| mode | holds | its design |
+|---|---|---|
+| `hybrid` (the default) | the design and the decks | its own |
+| `design` | the design only: themes, partials, template, `project.css`, `brand/BRAND.md`; decks only as showcases | its own |
+| `decks` | the decks, and its additions to the design | from git repos named in `"design"` |
+
+So a company keeps one design repo, and each person, team or client
+engagement keeps its decks in a repo of its own:
+
+```bash
+decks init brand --mode design                                       # the design
+decks init talks --mode decks --design https://github.com/acme/brand.git   # a decks repo using it
+```
+
+```json
+{ "mode": "decks", "design": { "git": "https://github.com/acme/brand.git", "ref": "main" } }
+```
+
+- **`design`** is any git URL (GitHub, GitLab, Azure DevOps, your own
+  server; https or ssh), with your own git access. `ref` is how the repo
+  follows it: a **branch** (the default: the design's default branch)
+  takes the latest on every `decks update`; a **tag** (`v3`) stays put
+  until you change it: calmer for a client project whose decks must not
+  change look halfway through.
+- **`decks update`** fetches the design into `.decks/design/` (gitignored)
+  and copies its files in, at the paths they have in the design, beside
+  the runtime. A deck still opens from disk and packs offline, and shows
+  the design it was committed with until the next update.
+  `shared/.design-manifest.json` records which files are the design's and
+  the commit they came from.
+- **More than one design:** `"design"` takes a list. The first gives
+  everything; the others give themes and partials only (a client's brand
+  beside yours). The same file from two designs is an error.
+- **`brand/BRAND.md`** comes with the design: the people, contact details and
+  which theme is for what. Read it; slides never invent those.
+
+**Extending the design from a decks repo.** Making a deck works as in a
+hybrid repo: what the design does not cover, the repo adds, and it works
+at once for everyone who pulls:
+
+- a new slide's CSS goes in **`shared/local.css`** (styles.css imports it
+  after `project.css`, which is the design's here);
+- a new partial goes in one of the design's partial folders, a new theme
+  in `shared/themes/<name>/`; an edit to a design file is allowed too.
+
+`decks design` lists these changes; **`decks design contribute`** sends
+them back: a branch in the design repo with the files (and `local.css`'s
+rules added to its `project.css`), checked with the design's own checks,
+pushed, and a pull request opened on GitHub (other hosts: it prints the
+branch). The design's owners decide what goes in. Once it is merged, the
+next `decks update` takes the design's copies and `local.css` starts over.
+Without push access to the design it warns and saves a patch in `.decks/`
+for someone who has. `decks check` lists what has not gone back yet.
+
+`"extend": false` locks a decks repo to its design: any change to it then
+fails `decks check`.
+
+**Working on the design and the decks at once:** point the design at your
+own clone instead of the copy decks keeps, with `DECKS_DESIGN=../brand`
+(the first design) or a gitignored `decks.local.json`:
+`{ "design": { "https://github.com/acme/brand.git": "../brand" } }`.
+`decks update` and the studio then take the design from that folder as
+it is, and the studio follows it live: save a theme there, and the decks
+here reload.
 
 ### reveal.js is vendored, not loaded from a CDN
 

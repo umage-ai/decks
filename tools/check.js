@@ -834,6 +834,21 @@ function checkThemes() {
 
 /* ------------------------------------------------ 9. the visual sweep */
 
+/* A decks repo's design (lib/design.js): fetched, and what this repo has
+   changed in it — a note while it waits to go back, a failure where the
+   repo may not extend its design. */
+function checkDesign() {
+  if (PROJECT.mode !== 'decks') return;
+  const design = require('./lib/design');
+  if (!design.designsOf(ROOT, PROJECT.config).length) return fail('design', 'decks.json "mode": "decks" names no "design" (a git URL).');
+  if (!design.readManifest(ROOT)) return fail('design', 'the design is not here yet: run decks update.');
+  for (const x of design.extensions(ROOT, PROJECT.config)) {
+    const what = x.kind === 'css' ? 'CSS in shared/local.css' : `${x.kind === 'new' ? 'new' : 'changed'}: ${x.rel}`;
+    if (!PROJECT.extend) fail('design', `${what}, but decks.json "extend" is false: this repo uses its design as it is. Move it to the design repo, or take the design's copy (decks update --force).`);
+    else if (!x.sent) note('design', `${what} — not in the design yet (decks design contribute)`);
+  }
+}
+
 async function checkVisual() {
   const { withChrome, evaluate, waitFor, sleep, deckMetrics, READY_LIVE }
     = require('./lib/chrome');
@@ -1053,6 +1068,7 @@ const MAINTAINER = (() => {
   checkTemplate();
   checkReveal();
   checkThemes();
+  checkDesign();
   // The project's own checks (decks.json "checks"): a module exporting one function.
   if (PROJECT.checks) {
     try { require(path.join(ROOT, PROJECT.checks))({ root: ROOT, read, exists, fail, note, tokensIn, deckFolders }); }

@@ -101,7 +101,7 @@ try {
   fs.watch(REPO, { recursive: true }, (_e, filename) => {
     if (!filename) return;
     const rel = filename.replace(/\\/g, '/');
-    if (/^(\.git|node_modules|\.redline)(\/|$)/.test(rel) || /(^|\/)(\.shots|screenshots|package)\//.test(rel)) return;
+    if (/^(\.git|node_modules|\.redline|\.decks)(\/|$)/.test(rel) || /(^|\/)(\.shots|screenshots|package)\//.test(rel)) return;
     clearTimeout(debounce.get(rel));
     debounce.set(rel, setTimeout(() => {
       debounce.delete(rel);
@@ -397,6 +397,18 @@ server.on('listening', () => {
     ? `  Agent toolbar on (Alt+Shift+A, or Agent in Redline's bar) · runs ${redline.agent.label} here · from ${redline.agent.dir}`
     : `  No agent toolbar · ${redline.agentWhy}`);
   if (redline) redline.register(`http://localhost:${port}`);
+  // A decks repo whose design is a local folder (DECKS_DESIGN, decks.local.json):
+  // follow it live — a save there is copied in, and the decks here reload.
+  if (PROJECT.mode === 'decks') {
+    const design = require('./lib/design');
+    const local = design.watchLocal(REPO, PROJECT.config, (err, r) => {
+      if (err) return console.warn(`  design: ${err.message}`);
+      const n = r.added.length + r.updated.length + r.removed.length;
+      if (n) console.log(`  design: ${[...r.added, ...r.updated, ...r.removed].join(', ')}`);
+      if (r.kept.length) dlog(`design: kept (changed here) ${r.kept.join(', ')}`);
+    });
+    for (const d of local) console.log(`  design from ${d.path} (local folder), live`);
+  }
   if (DEV) console.log('  DEV: logging writes, runs and live events; browser errors print here');
   console.log('  (ctrl-c to stop)');
   if (flag('open')) exec((process.platform === 'win32' ? 'start ""' : process.platform === 'darwin' ? 'open' : 'xdg-open') + ` "${url}"`);

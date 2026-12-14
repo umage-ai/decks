@@ -22,7 +22,14 @@
        "private":  ["acme"],             names that must never appear in shared/slides
        "ignore":   ["shared/", "tools/"] hidden from the studio's front page and the switcher
        "agent":    "codex"               the agent toolbar's CLI, or its options; false = off
+       "mode":     "decks"               hybrid (default) | design | decks — lib/design.js
+       "design":   "https://…/brand.git" where a decks repo's design comes from (lib/design.js)
+       "extend":   false                 a decks repo may not add to its design
      }
+
+   In a decks repo the design's partial folders and template come from
+   shared/.design-manifest.json (written by `decks update`), after the
+   repo's own.
 
    `ignore` also reads the older switcher-ignore.json, which the deck
    switcher writes to (its *hide*), so either works.
@@ -33,6 +40,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const design = require('./design');
 
 const RUNTIME = 'shared';
 const TOOL_DIR = path.resolve(__dirname, '..');   // tools/
@@ -61,21 +69,25 @@ function readJson(file, fallback) {
 function load(start) {
   const root = findRoot(start);
   const config = readJson(path.join(root, 'decks.json'), {});
+  const mode = design.modeOf(config);
+  const manifest = mode === 'decks' ? design.readManifest(root) : null;
   const rel = p => p.replace(/\\/g, '/').replace(/^\.?\/+|\/+$/g, '');
-  const extra = Array.isArray(config.partials) ? config.partials.map(rel) : [];
-  const partials = [`${RUNTIME}/slides`, ...extra.filter(p => p !== `${RUNTIME}/slides`)];
+  const extra = [...(Array.isArray(config.partials) ? config.partials : []), ...((manifest && manifest.partials) || [])].map(rel);
+  const partials = [...new Set([`${RUNTIME}/slides`, ...extra])];
   const ignoreFile = path.join(root, 'switcher-ignore.json');
   const ignore = [...new Set([...(Array.isArray(config.ignore) ? config.ignore : []), ...readJson(ignoreFile, [])])]
     .filter(x => typeof x === 'string');
   return {
     root,
     config,
+    mode,
+    extend: config.extend !== false,
     runtime: RUNTIME,
     runtimeDir: path.join(root, RUNTIME),
     toolDir: TOOL_DIR,
     /* Slide-partial folders, project-relative, the runtime's first. */
     partials,
-    template: rel(config.template || `${RUNTIME}/template.html`),
+    template: rel(config.template || (manifest && manifest.template) || `${RUNTIME}/template.html`),
     checks: config.checks ? rel(config.checks) : null,
     ignore,
     ignoreFile,

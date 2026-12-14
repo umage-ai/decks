@@ -1,0 +1,17 @@
+/* ============================================================
+   This repo's additions to its design
+   ------------------------------------------------------------
+   OWNED BY THE PROJECT, like project.css: `decks init` writes it once and
+   `decks update` never touches it. styles.css imports it right after
+   project.css.
+
+   It matters in a repo whose design comes from another repo
+   (decks.json "mode": "decks"): there theme.css and project.css belong to
+   the design, so a slide the design does not cover gets its CSS here.
+   `npx decks design contribute` sends these rules back to the design,
+   where they join its project.css. Elsewhere it stays empty: write in
+   project.css.
+
+   The same rules as project.css: colours through tokens only, both
+   surfaces (T), classes named after the component, not the deck.
+   ============================================================ */
