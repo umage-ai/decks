@@ -152,7 +152,7 @@ function startStudio(dir, port, extra = [], redlineDir = null) {
 }
 
 // CDP input — real key and mouse events, as a person makes them.
-const KEYS = { '+': [107, 'NumpadAdd'], e: [69, 'KeyE'], c: [67, 'KeyC'], a: [65, 'KeyA'], d: [68, 'KeyD'], f: [70, 'KeyF'], n: [78, 'KeyN'], k: [75, 'KeyK'],
+const KEYS = { '+': [107, 'NumpadAdd'], e: [69, 'KeyE'], c: [67, 'KeyC'], a: [65, 'KeyA'], d: [68, 'KeyD'], f: [70, 'KeyF'], n: [78, 'KeyN'], k: [75, 'KeyK'], t: [84, 'KeyT'],
   ',': [188, 'Comma'], Enter: [13, 'Enter'], Escape: [27, 'Escape'], End: [35, 'End'], ArrowRight: [39, 'ArrowRight'] };
 async function key(c, k, mods = 0) {
   const [code, name] = KEYS[k];
@@ -232,6 +232,8 @@ function groups(env) {
         check(fs.existsSync(path.join(p, 'shared', 'project.css')) && !man().files['shared/project.css'], 'project.css is written and is the project’s, not in the manifest');
         check(fs.existsSync(path.join(p, 'decks.json')) && fs.existsSync(path.join(p, '.claude', 'skills', 'apply-review', 'SKILL.md')), 'decks.json and the skills');
         check(/shared\/docs\/DECKS\.md/.test(fs.readFileSync(path.join(p, 'CLAUDE.md'), 'utf8')), 'CLAUDE.md points at the guide');
+        const gi = fs.readFileSync(path.join(p, '.gitignore'), 'utf8').split(/\r?\n/);
+        check(['node_modules/', 'screenshots/', 'package/', '.redline/'].every(l => gi.includes(l)), '.gitignore: node_modules, screenshots, packages, review notes', gi.join(' | '));
         check(run(['init', p, '--no-redline'], p).code !== 0, 'a second init is refused');
         const n = run(['new', 'talks/2026/kickoff', '--title', 'Kick & off'], p);
         const deck = path.join(p, 'talks', '2026', 'kickoff', 'index.html');
@@ -821,6 +823,32 @@ function groups(env) {
       const after = await ev(c, `(async () => { Reveal.next(); await new Promise(r => setTimeout(r, 40));
         return getComputedStyle(document.getElementById('__frag')).visibility; })()`);
       check(after === 'hidden', 'a shown fragment is hidden with its slide, not 200ms later', after);
+    },
+
+    // T pins the surface for the whole deck: a slide with a data-theme of its
+    // own follows the pin (it kept its own ink: white on paper), and has its
+    // own surface back when T returns to the deck default.
+    async surface(c) {
+      reset();
+      await c.send('Page.navigate', { url: `${origin}/_studio/hello` });
+      await sleep(300);
+      await ev(c, `try { sessionStorage.clear(); } catch (e) {}`);
+      await c.send('Page.navigate', { url: `${origin}/${DECK}/?present#/1` });
+      await sleep(600);
+      await ready(c);
+      const deck = await ev(c, `document.documentElement.dataset.theme`);
+      const other = deck === 'dark' ? 'light' : 'dark';
+      await ev(c, `(() => { Reveal.getCurrentSlide().setAttribute('data-theme', '${other}'); Reveal.slide(0); Reveal.slide(1); })()`);
+      await sleep(500);
+      const look = () => ev(c, `(() => { const s = Reveal.getCurrentSlide(), r = document.documentElement;
+        return { root: r.dataset.theme, own: s.getAttribute('data-theme'), same: getComputedStyle(s).getPropertyValue('--ink').trim() === getComputedStyle(r).getPropertyValue('--ink').trim() }; })()`);
+      check((await look()).root === other, 'a slide against the grain sets the surface', await look());
+      for (let i = 0; i < (deck === 'light' ? 1 : 2); i++) { await key(c, 't'); await sleep(250); }
+      let l = await look();
+      check(l.root === deck && l.own === deck && l.same, `T on ${deck}: the slide against the grain follows, its ink the deck's`, l);
+      for (let i = 0; i < (deck === 'light' ? 2 : 1); i++) { await key(c, 't'); await sleep(250); }
+      l = await look();
+      check(l.root === other && l.own === other, 'back to the deck default: the slide has its own surface again', l);
     },
 
     // The studio runs the Node tools: screenshots of this slide, and (--pdf) the PDF.

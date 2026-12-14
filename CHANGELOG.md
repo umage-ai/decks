@@ -58,3 +58,6 @@ extracted into a tool anyone can install.
   for all (the shared cover printed 48px left of where it shows).
 - A built fragment leaves with its slide instead of lingering 200ms over
   the next one.
+- **T** pins the surface for every slide, including one with a `data-theme`
+  of its own (on Paper it kept its white ink); the deck default gives it back.
+- `decks init` gitignores `node_modules/` as well.

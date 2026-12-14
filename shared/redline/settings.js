@@ -61,7 +61,7 @@ export function settingsSheet(ctx) {
       slideNumber: !!(window.UMAGE_DECK_SLIDE_NUMBER !== undefined && window.UMAGE_DECK_SLIDE_NUMBER !== null ? window.UMAGE_DECK_SLIDE_NUMBER : cfg.slideNumber),
       kiosk: root.getAttribute('data-kiosk') || '',
       sec, slideNo: slideLabel(idx.h, idx.v || 0),
-      secTheme: sec ? sec.getAttribute('data-theme') || '' : '',
+      secTheme: sec ? sec.getAttribute('data-theme-own') || sec.getAttribute('data-theme') || '' : '',   // -own: parked while T pins the deck
       backup: !!sec && sec.getAttribute('data-visibility') === 'uncounted',
       secEnd: sec ? sec.getAttribute('data-end') || '' : '', inherited,
       secId: sec ? sec.id : '',

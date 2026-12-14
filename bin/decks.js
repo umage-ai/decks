@@ -157,10 +157,13 @@ function init() {
     fs.writeFileSync(path.join(root, name), (have ? have.replace(/\s*$/, '\n\n') : '') + AGENT_SECTION);
   }
   const gi = path.join(root, '.gitignore');
-  const want = ['screenshots/', 'package/', '.redline/'];
+  const want = ['node_modules/', 'screenshots/', 'package/', '.redline/'];
   const have = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8') : '';
-  const add = want.filter(w => !have.split(/\r?\n/).includes(w));
-  if (add.length) fs.appendFileSync(gi, (have && !have.endsWith('\n') ? '\n' : '') + '# decks: screenshots, packages, review notes\n' + add.join('\n') + '\n');
+  // "node_modules", "/node_modules/" and "node_modules/" all already cover it.
+  const bare = s => s.trim().replace(/^\/+|\/+$/g, '');
+  const lines = new Set(have.split(/\r?\n/).map(bare));
+  const add = want.filter(w => !lines.has(bare(w)));
+  if (add.length) fs.appendFileSync(gi, (have && !have.endsWith('\n') ? '\n' : '') + '# decks: dependencies, screenshots, packages, review notes\n' + add.join('\n') + '\n');
   /* Run through `npx @umage.ai/decks init` with nothing installed, the next
      `npx decks …` would fetch the unrelated npm package called "decks". */
   let installed = false;
