@@ -381,6 +381,19 @@ function groups(env) {
         finally { delete process.env.REC_EXIT; }
         cfg(q(process.execPath) + ' -e "process.exit(3)"');
         check(run(['publish', 'talks/q3', '--skip-package'], p).code === 3, 'exit code 3 passes through for the string form');
+        // A .cmd shim (what npm installs on Windows) must get the same arguments, whole.
+        if (process.platform !== 'win32') process.stdout.write(' (.cmd shim case skipped: not Windows)');
+        else {
+          const evil = '; echo pwned & echo pwned | echo %PATH% "quoted" ^caret \'single\' (x) trailing\\';
+          run(['new', 'talks/evil', '--title', evil], p);
+          fs.writeFileSync(path.join(p, 'shim.cmd'), '@echo off\r\n"' + process.execPath + '" "' + rec + '" "' + out + '" %*\r\n');
+          cfg('"' + path.join(p, 'shim.cmd') + '" {title} {name}');
+          fs.rmSync(out, { force: true });
+          const w = run(['publish', 'talks/evil', '--no-pdf'], p);
+          const a = fs.existsSync(out) ? got() : null;
+          check(w.code === 0 && a && a.length === 2 && a[0].replace(/\s+/g, ' ') === evil.replace(/\s+/g, ' ') && a[1] === 'evil', 'a .cmd shim receives the injection title as one argument', JSON.stringify(a) + w.out.slice(-200));
+          check(!/pwned$/m.test(w.out.replace(/echo pwned/g, '')), 'nothing in the title was run as a command');
+        }
         cfg('nonexistent-publisher-xyz {package}');
         check(run(['publish', 'talks/q3', '--skip-package'], p).code !== 0, 'a command that cannot start fails');
       } finally { fs.rmSync(p, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }

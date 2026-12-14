@@ -1032,8 +1032,8 @@ decks publish talks/quarterly-review --no-pdf
 
 **The package is rebuilt every time**, so nothing a publisher writes may
 live inside it. Keep state files (an id, a site name) in the deck folder,
-as in `{deck}/share.json` above. On Windows a `.cmd` shim cannot be run
-without a shell: name the `.exe`, or `node path/to/script.js`.
+as in `{deck}/share.json` above.
+On Windows npm-installed tools (`.cmd` shims such as `npx` or `netlify`) run as they are.
 
 **The test is the one the tool prints**: open the package's
 `index.html` with the network off. Belt and braces, from the deck's

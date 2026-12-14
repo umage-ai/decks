@@ -32,7 +32,8 @@
 
 const fs = require('fs');
 const path = require('path');
-const { spawn, spawnSync } = require('child_process');
+const { spawnSync } = require('child_process');
+const { spawn } = require('cross-spawn');   // PATHEXT, and .cmd/.bat shims on Windows, each argument escaped; still no shell
 
 const PROJECT = require('./lib/project').load();
 
@@ -141,8 +142,7 @@ function main() {
   console.log(`Publishing ${deck}: ${path.basename(argv[0])}`);
   const child = spawn(argv[0], argv.slice(1), { stdio: 'inherit', cwd: deckDir });
   child.on('error', e => {
-    console.error(`Could not run "${argv[0]}": ${e.message}` + (process.platform === 'win32'
-      ? '\nOn Windows a command is run without a shell, so a .cmd shim (npx, netlify…) cannot be started: use `node path/to/script.js …` or the .exe.' : ''));
+    console.error(`Could not run "${argv[0]}": ${e.message}`);
     process.exit(127);
   });
   child.on('exit', code => process.exit(code === null ? 1 : code));
