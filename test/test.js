@@ -639,7 +639,9 @@ function groups(env) {
       await sleep(400);
       await waitFor(c, `Reveal.hasPlugin('zoom')`, { tries: 50 });
       check(await ev(c, `Reveal.hasPlugin('zoom')`), 'the zoom plugin is loaded without the deck naming it');
-      const altClick = async () => { for (const type of ['mousePressed', 'mouseReleased']) await c.send('Input.dispatchMouseEvent', { type, x: 700, y: 400, button: 'left', clickCount: 1, modifiers: 1 }); };
+      // reveal's zoom takes Ctrl+click on Linux (Alt+click moves windows there), Alt+click elsewhere. CDP: Alt 1, Ctrl 2.
+      const zoomMod = await ev(c, `/Linux/.test(navigator.platform)`) ? 2 : 1;
+      const altClick = async () => { for (const type of ['mousePressed', 'mouseReleased']) await c.send('Input.dispatchMouseEvent', { type, x: 700, y: 400, button: 'left', clickCount: 1, modifiers: zoomMod }); };
       await altClick();
       await sleep(300);
       check(await ev(c, `document.documentElement.classList.contains('zoomed')`), 'Alt+click zooms');
