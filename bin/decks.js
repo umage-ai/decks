@@ -12,6 +12,7 @@
      decks studio [deck]        local server: live reload, Redline review, + Slide, Settings
      decks pdf <deck>           the hand-over PDF (--notes: the speaker's copy)
      decks package <deck>       one offline folder for the room, plus its PDF
+     decks publish <deck>       package it, then run decks.json "publish" (--dry-run, --skip-package, --no-pdf, -- extra args)
      decks shoot <deck>         screenshots, both surfaces, into <deck>/screenshots/
      decks present <deck>       a frameless window to share in Teams / Zoom / Meet (--window: a browser window)
      decks viewer [install]     the frameless viewer: where it comes from, or fetch it for this machine
@@ -55,7 +56,7 @@ const opt = n => { const i = rest.indexOf('--' + n); return i >= 0 && rest[i + 1
 const positional = () => rest.filter((a, i) => !a.startsWith('--') && !VALUED.has(rest[i - 1]));
 
 const TOOLS = {
-  studio: 'studio.js', pdf: 'export-pdf.js', package: 'package-deck.js', shoot: 'shoot.js',
+  studio: 'studio.js', pdf: 'export-pdf.js', package: 'package-deck.js', publish: 'publish-deck.js', shoot: 'shoot.js',
   present: 'present.js', check: 'check.js', library: 'build-slide-library.js', report: 'export-report.js',
 };
 
