@@ -155,7 +155,8 @@ async function main() {
      shipped all of them would be handing over other people's material. */
   const sharedDir = path.join(ROOT, 'shared');
   const outShared = path.join(out, 'shared');
-  for (const f of ['styles.css', 'theme.css', 'scripts.js', 'logo.svg']) {
+  // styles.css imports theme.css, project.css and local.css: all three travel with it.
+  for (const f of ['styles.css', 'theme.css', 'project.css', 'local.css', 'scripts.js', 'logo.svg']) {
     const p = path.join(sharedDir, f);
     if (fs.existsSync(p)) copyFile(p, path.join(outShared, f));
   }

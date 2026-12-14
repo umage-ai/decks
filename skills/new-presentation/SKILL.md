@@ -69,7 +69,9 @@ the project's own facts (people, roles, contact) are in its `CLAUDE.md` or
    of the same name, from a folder in `decks.json` "partials", beats the
    tool's). Any other slide the talk needs (an agenda, the team, a
    roadmap) you build new: `shared/docs/slides/INSPIRATION.md` has the
-   ideas, the markup goes in the deck and its CSS in `shared/project.css`.
+   ideas, the markup goes in the deck and its CSS in `shared/project.css`
+   (`shared/local.css` in a decks repo, `"mode": "decks"`, whose design
+   comes from another repo; its facts are in `brand/BRAND.md`).
    An agenda links to its sections with `href="#id"` (never `#/id`: only
    the bare form survives into the PDF); depth the room may not need goes
    in vertical sub-slides or backups. `shared/docs/slides/TECHNIQUES.md`

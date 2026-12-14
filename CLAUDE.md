@@ -13,6 +13,7 @@ shared/                   # THE RUNTIME — what `decks init` copies into a proj
 │   ├── scripts.js        #   reveals, live reload, review hook
 │   ├── theme.css         #   this repo's own default-theme pick (project-owned: never shipped)
 │   ├── project.css       #   the project's own slide CSS (project-owned: written once by init)
+│   ├── local.css         #   a decks repo's additions to its design (project-owned; empty here)
 │   ├── themes/default/   #   the neutral theme projects start on
 │   ├── slides/*.html     #   the example partials (ten; not a catalogue)
 │   ├── docs/             #   DECKS.md (the guide) + slides/ (per-partial docs, generated;
@@ -24,6 +25,7 @@ shared/                   # THE RUNTIME — what `decks init` copies into a proj
 │   └── template.html     #   what `decks new` starts from
 tools/                    # studio, export-pdf, package-deck, shoot, present, check,
 │                         #   build-slide-library, export-report, lib/
+│   ├── lib/design.js     #   modes (hybrid/design/decks), the design from git, contribute
 │   ├── build-slide-docs.js  # maintainer: shared/docs/slides/ from the partials + ROUTING
 │   └── vendor-reveal.js     # maintainer: bump reveal.js into shared/vendor/reveal/
 skills/                   # what `init` installs into .claude/skills/

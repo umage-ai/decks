@@ -31,6 +31,13 @@ describes many kinds of slide (agenda, team, roadmap, terminal, timeline, …)
 and what makes each work. Copy the shape of the closest example, write the
 markup in the deck and its CSS in `shared/project.css`, the project's own
 stylesheet. Read `shared/docs/slides/LESSONS.md` before writing that CSS.
+
+**In a decks repo** (`decks.json` `"mode": "decks"`: the design comes from
+another repo), that CSS goes in **`shared/local.css`** instead: `project.css`
+is the design's there. A new partial still goes in one of the design's
+partial folders. `npx decks design contribute` sends both back to the
+design; mention that in your report. If `decks.json` has `"extend": false`,
+build only from what the design has, and say what was missing.
 For a build, a link, sub-slides, speaker notes or anything else that
 moves, `shared/docs/slides/TECHNIQUES.md` has the exact markup and its
 trap. The worked examples on GitHub (a consultancy deck, an A4 report:
@@ -71,9 +78,10 @@ studio.
 
 ## Guardrails
 
-- **Never touch `shared/` except `shared/project.css`.** The rest belongs
-  to the tool and `decks update` replaces it; `project.css` is the
-  project's, and `decks update` leaves it alone.
+- **Never touch `shared/` except `shared/project.css`** (`shared/local.css`
+  in a decks repo). The rest belongs to the tool and `decks update`
+  replaces it; `project.css` is the project's, and `decks update` leaves
+  it alone.
 - **No inline styles.** Compose with the existing classes, or add a class
   to `shared/project.css`. Colours through tokens only.
 - **Cover first, outro last** is the convention. **+ Slide** keeps the

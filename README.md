@@ -104,12 +104,33 @@ replaces it); `template` is what `decks new` starts from; `checks` is a
 module with your own checks; `private` lists names that must never reach
 `shared/slides`; `presenter` signs the package README.
 
+### The design in one repo, the decks in others
+
+A company can keep **one design repo** (themes, partials, template, brand
+facts) and let each person, team or client engagement keep **their decks
+in a repo of their own**:
+
+```bash
+npx decks init brand --mode design
+npx decks init talks --mode decks --design https://github.com/acme/brand.git
+```
+
+A decks repo takes the design over git (any host, your own access), on a
+branch to follow it or a tag to pin it, and `decks update` copies it in
+beside the runtime. Making a deck there still extends the design as you
+go, in `shared/local.css` and the design's own folders, and
+`decks design contribute` sends those additions back as a pull request.
+Everything else stays the same: a repo without `"mode"` holds both, as
+before. The guide, `shared/docs/DECKS.md`, has the details.
+
 ## Commands
 
 | Command | |
 |---|---|
 | `decks init [dir]` | vendor the runtime, write `decks.json`, install the skills (and Redline's) |
-| `decks update [--force] [--dry-run]` | bring `shared/` up to this version |
+| `decks init <dir> --mode design` / `--mode decks --design <git> [--ref …]` | a design repo, or a decks repo whose design comes from one |
+| `decks update [--force] [--dry-run]` | bring `shared/` up to this version, and the design |
+| `decks design [contribute] [--dry-run]` | a decks repo: its design and what it changed there; send it back |
 | `decks new <folder> [--title …] [--light]` | a deck from the project's template |
 | `decks studio [deck] [--open] [--port N] [--dev]` | the local studio |
 | `decks pdf <deck> [--notes] [--full-res]` | the hand-over PDF, or the speaker's copy |

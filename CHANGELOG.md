@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **The design in one repo, the decks in others.** `decks.json` `"mode"`:
+  `hybrid` (the default: as before), `design` (themes, partials, template,
+  `brand/BRAND.md`) or `decks` (presentations, with the design from one or
+  more git repos in `"design"`, on a branch or pinned to a tag).
+  `decks init --mode …`, `decks update` copies the design in beside the
+  runtime, `decks design` shows it, and `decks design contribute` sends a
+  decks repo's additions back as a branch and pull request (a patch
+  without push access). `DECKS_DESIGN` / `decks.local.json` point at a
+  local clone, which the studio follows live. `"extend": false` locks a
+  repo to its design.
+- `shared/local.css`, imported after `project.css`: a decks repo's
+  additions to its design. Empty, and unused, elsewhere.
+
 ## 0.1.1 — 2026-12-14
 
 - Released from GitHub Actions through npm Trusted Publishing, with

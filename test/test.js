@@ -219,6 +219,110 @@ function groups(env) {
   }
 
   return {
+    // Modes, no browser: a design repo, a decks repo that takes it by git,
+    // extends it, contributes back and takes the merged design again.
+    async design() {
+      const env = { ...process.env, GIT_AUTHOR_NAME: 'test', GIT_AUTHOR_EMAIL: 'test@example.com', GIT_COMMITTER_NAME: 'test', GIT_COMMITTER_EMAIL: 'test@example.com', DECKS_DESIGN: '' };
+      const g = (cwd, ...a) => execFileSync('git', ['-c', 'core.autocrlf=false', ...a], { cwd, encoding: 'utf8', stdio: 'pipe', env }).trim();
+      // stdout and stderr both: check's notes go to stderr even when it passes.
+      const run = (args, cwd, extra = {}) => { const r = require('child_process').spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', env: { ...env, ...extra } }); return { code: r.status, out: (r.stdout || '') + (r.stderr || '') }; };
+      const p = fs.mkdtempSync(path.join(os.tmpdir(), 'decks-design-'));
+      const brand = path.join(p, 'brand'), origin = path.join(p, 'brand.git'), talks = path.join(p, 'talks');
+      const has = (...f) => fs.existsSync(path.join(talks, ...f));
+      const rd = (...f) => fs.readFileSync(path.join(talks, ...f), 'utf8');
+      try {
+        // The design repo: a theme, a partial folder, project.css rules, BRAND.md.
+        check(run(['init', brand, '--mode', 'design', '--no-redline'], p).code === 0, 'init --mode design');
+        check(fs.existsSync(path.join(brand, 'brand', 'BRAND.md')) && !fs.existsSync(path.join(brand, '.claude', 'skills', 'new-presentation')), 'a design repo: BRAND.md, and no new-presentation skill');
+        copyDir(path.join(brand, 'shared', 'themes', 'default'), path.join(brand, 'shared', 'themes', 'acme'));
+        fs.mkdirSync(path.join(brand, 'brand', 'slides'), { recursive: true });
+        fs.writeFileSync(path.join(brand, 'brand', 'slides', 'hero-x.html'), '<section class="hero-x"><h2>X</h2></section>\n');
+        fs.writeFileSync(path.join(brand, 'decks.json'), JSON.stringify({ mode: 'design', ignore: ['shared/'], partials: ['brand/slides'] }));
+        fs.appendFileSync(path.join(brand, 'shared', 'project.css'), '.reveal .hero-x { color: var(--brand); }\n');
+        g(brand, 'init', '-q', '-b', 'main'); g(brand, 'add', '-A'); g(brand, 'commit', '-qm', 'design');
+        g(p, 'clone', '-q', '--bare', brand, origin);
+
+        // The decks repo takes it.
+        const i = run(['init', talks, '--mode', 'decks', '--design', origin, '--no-redline'], p);
+        check(i.code === 0 && has('shared', 'themes', 'acme', 'theme.css') && has('brand', 'slides', 'hero-x.html') && has('brand', 'BRAND.md'), 'init --mode decks: the design\'s theme, partials and BRAND.md arrive', i.out.slice(-300));
+        check(/hero-x/.test(rd('shared', 'project.css')), 'the design\'s project.css replaces the starter one');
+        check(/\.decks\//.test(rd('.gitignore')), '.decks/ (the design checkout) is gitignored');
+        check(run(['new', 'kickoff'], talks).code === 0, 'new works in a decks repo');
+        const parts = require('../tools/lib/project').load(talks).partials;
+        check(parts.includes('brand/slides'), 'the design\'s partial folders are the repo\'s too', parts.join(','));
+        check(/All checks passed/.test(run(['check'], talks).out), 'decks check passes in a decks repo');
+
+        // A change in the design arrives with update.
+        fs.appendFileSync(path.join(brand, 'brand', 'BRAND.md'), '\nNew fact.\n');
+        g(brand, 'commit', '-qam', 'fact'); g(brand, 'push', '-q', origin, 'main');
+        const u = run(['update'], talks);
+        check(/New fact/.test(rd('brand', 'BRAND.md')), 'update brings the design\'s change', u.out.slice(-300));
+
+        // Extend: rules in local.css, a new partial, an edit to a design theme.
+        fs.appendFileSync(path.join(talks, 'shared', 'local.css'), '.reveal .timeline { color: var(--ink); }\n');
+        fs.writeFileSync(path.join(talks, 'brand', 'slides', 'timeline.html'), '<section class="timeline"><h2>T</h2></section>\n');
+        fs.appendFileSync(path.join(talks, 'shared', 'themes', 'acme', 'theme.css'), '/* tweak */\n');
+        const st = run(['design'], talks).out;
+        check(/rules\s+shared\/local\.css/.test(st) && /new\s+brand\/slides\/timeline\.html/.test(st) && /edited\s+shared\/themes\/acme\/theme\.css/.test(st), 'decks design lists the three changes', st);
+        check(/not in the design yet/.test(run(['check'], talks).out), 'check notes them as waiting');
+
+        // Contribute: a branch on the design's remote, the checkout left clean.
+        const c = run(['design', 'contribute', '--no-check'], talks);
+        const branch = (/pushed branch (\S+?):/.exec(c.out) || [])[1];
+        check(c.code === 0 && branch && g(origin, 'branch', '--list', branch).includes(branch), 'contribute pushes a branch to the design', c.out);
+        check(/sent; waiting/.test(run(['design'], talks).out), 'then they are listed as sent');
+
+        // The design merges it; update takes the design's copies and empties local.css.
+        g(brand, 'fetch', '-q', origin, branch); g(brand, 'merge', '-q', '--ff-only', 'FETCH_HEAD'); g(brand, 'push', '-q', origin, 'main');
+        check(/timeline/.test(fs.readFileSync(path.join(brand, 'shared', 'project.css'), 'utf8')) && fs.existsSync(path.join(brand, 'brand', 'slides', 'timeline.html')), 'the branch carries the rules (into project.css) and the partial');
+        const u2 = run(['update'], talks);
+        check(/Now in the design/.test(u2.out) && !/timeline/.test(require('../tools/lib/design').cssBody(rd('shared', 'local.css'))) && /timeline/.test(rd('shared', 'project.css')), 'after the merge, local.css starts over and the rules are in the design\'s project.css', u2.out.slice(-400));
+        check(/No changes to the design/.test(run(['design'], talks).out), 'and nothing is waiting');
+
+        // A pinned tag stays put.
+        g(brand, 'tag', 'v1'); g(brand, 'push', '-q', origin, 'v1');
+        fs.appendFileSync(path.join(brand, 'brand', 'BRAND.md'), '\nLater fact.\n');
+        g(brand, 'commit', '-qam', 'later'); g(brand, 'push', '-q', origin, 'main');
+        const cfg = JSON.parse(rd('decks.json'));
+        fs.writeFileSync(path.join(talks, 'decks.json'), JSON.stringify({ ...cfg, design: { git: origin, ref: 'v1' } }));
+        run(['update'], talks);
+        check(!/Later fact/.test(rd('brand', 'BRAND.md')), 'a design pinned to a tag does not take later commits');
+
+        // The local folder override.
+        run(['update'], talks, { DECKS_DESIGN: brand });
+        check(/Later fact/.test(rd('brand', 'BRAND.md')), 'DECKS_DESIGN takes the design from a local folder, as it is');
+        run(['update'], talks);
+
+        // No push access: a patch, not a failure.
+        fs.appendFileSync(path.join(talks, 'shared', 'local.css'), '.reveal .extra { color: var(--ink); }\n');
+        g(path.join(talks, '.decks', 'design', 'brand'), 'remote', 'set-url', '--push', 'origin', path.join(p, 'nowhere.git'));
+        const np = run(['design', 'contribute', '--no-check'], talks);
+        check(np.code === 0 && /cannot push/.test(np.out) && fs.readdirSync(path.join(talks, '.decks')).some(f => f.endsWith('.patch')), 'without push access, contribute warns and saves a patch', np.out);
+
+        // Two designs: the same theme from both is an error; distinct themes merge.
+        const client = path.join(p, 'client');
+        fs.mkdirSync(path.join(client, 'shared', 'themes', 'acme'), { recursive: true });
+        fs.writeFileSync(path.join(client, 'shared', 'themes', 'acme', 'theme.css'), ':root {}\n');
+        fs.writeFileSync(path.join(client, 'decks.json'), '{ "mode": "design" }');
+        g(client, 'init', '-q', '-b', 'main'); g(client, 'add', '-A'); g(client, 'commit', '-qm', 'c');
+        fs.writeFileSync(path.join(talks, 'decks.json'), JSON.stringify({ ...cfg, design: [{ git: origin, ref: 'v1' }, client] }));
+        const clash = run(['update'], talks);
+        check(clash.code !== 0 && /comes from two designs/.test(clash.out), 'the same theme from two designs is an error', clash.out.slice(-300));
+        fs.renameSync(path.join(client, 'shared', 'themes', 'acme'), path.join(client, 'shared', 'themes', 'clientco'));
+        g(client, 'add', '-A'); g(client, 'commit', '-qm', 'rename');
+        const two = run(['update'], talks);
+        check(two.code === 0 && has('shared', 'themes', 'clientco', 'theme.css') && has('shared', 'themes', 'acme', 'theme.css'), 'two designs: both themes arrive', two.out.slice(-300));
+
+        // extend: false — changes to the design fail the check.
+        fs.writeFileSync(path.join(talks, 'decks.json'), JSON.stringify({ ...cfg, design: { git: origin, ref: 'v1' }, extend: false }));
+        run(['update'], talks);
+        const ck = run(['check'], talks);
+        check(ck.code !== 0 && /"extend" is false/.test(ck.out), 'with "extend": false, local changes to the design fail the check', ck.out.slice(-300));
+      } finally {
+        try { fs.rmSync(p, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { /* Windows */ }
+      }
+    },
+
     // The CLI, no browser: init, new, and update's manifest rules.
     async cli() {
       const run = (args, cwd) => { try { return { code: 0, out: execFileSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', stdio: 'pipe' }) }; }
@@ -930,13 +1034,13 @@ async function main() {
   const names = Object.keys(all).filter(n => !ONLY || ONLY.includes(n));
   const t0 = Date.now();
   try {
-    for (const n of ['cli', 'studio'].filter(x => names.includes(x))) {
+    for (const n of ['cli', 'design', 'studio'].filter(x => names.includes(x))) {
       current = { name: n, checks: [], failed: false }; results.push(current);
       process.stdout.write(`  ${n}…`);
       try { await all[n](); } catch (err) { check(false, 'threw', err.stack); }
       process.stdout.write(current.failed ? ' FAIL\n' : ' ok\n');
     }
-    const browserGroups = names.filter(n => n !== 'studio' && n !== 'cli');
+    const browserGroups = names.filter(n => !['studio', 'cli', 'design'].includes(n));
     if (browserGroups.length) {
       await withChrome(env.origin + '/', async c => {
         await c.send('Page.enable');

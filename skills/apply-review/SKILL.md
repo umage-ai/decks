@@ -77,7 +77,8 @@ such a note:
    the slide budgets (`shared/docs/DECKS.md`, *Slide content sizing*). A note
    asking for *more* content on a full slide is usually a note asking for a
    split. Never edit `shared/` for one deck; a new layout's CSS goes in
-   `shared/project.css`, the project's own stylesheet.
+   `shared/project.css`, the project's own stylesheet (`shared/local.css`
+   in a decks repo, whose design comes from another repo).
 3. A note you cannot or should not act on (ambiguous, contradicts another
    note, would overflow the slide) — leave it **open** and reply with the
    question. Do not guess at a client-facing slide.

@@ -9,6 +9,8 @@
 @import url("theme.css");
 /* The project's own slide styles (project-owned, like theme.css). */
 @import url("project.css");
+/* This repo's additions to a design from another repo (project-owned). */
+@import url("local.css");
 
 /* ===== Type: two families, two tokens =====
 

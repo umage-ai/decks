@@ -18,6 +18,16 @@ in `shared/`. No `shared/scripts.js`? Run `npx decks init` first. Read
 `shared/docs/DECKS.md`, and the header of `shared/themes/default/theme.css`,
 before writing CSS — the selector shape there is load-bearing.
 
+**Which kind of repo** (`decks.json` `"mode"`, *The design from another
+repo* in `shared/docs/DECKS.md`): in a **design** repo or a hybrid one,
+build as below. In a **decks** repo the design comes from another repo:
+a new theme here still goes in `shared/themes/<name>/` and works at once,
+but it belongs in the design, so finish by suggesting
+`npx decks design contribute`; brand facts the design lacks go in the
+design's `brand/BRAND.md` the same way. Do not replace the design's
+`shared/theme.css` or `project.css` there. If `decks.json` has
+`"extend": false`, stop and say the theme must be made in the design repo.
+
 **What a theme can change** is the identity only: the palette on both
 surfaces, the type, the wordmark and a handful of knobs (corners, heading
 scale, weights, label face, the mark's size). The layout, the 1280×720
