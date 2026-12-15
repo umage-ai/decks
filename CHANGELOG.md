@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — 2026-12-15
 
 - **The design in one repo, the decks in others.** `decks.json` `"mode"`:
   `hybrid` (the default: as before), `design` (themes, partials, template,
@@ -19,6 +19,9 @@
   argument, no shell). decks knows no host. `--dry-run`, `--skip-package`,
   `--no-pdf`, and extra arguments after `--`. Commands run through `cross-spawn`, so
   npm-installed tools (`.cmd` shims) work on Windows with every argument still escaped.
+  The command runs in the project folder, where `decks.json` is.
+- `decks package` ships `shared/project.css` (it never did, so a packaged
+  deck lost its project slides' CSS) and `shared/local.css`.
 
 ## 0.1.1 — 2026-12-14
 
