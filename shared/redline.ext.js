@@ -41,6 +41,8 @@ import { addSlide } from './redline/add.js';
 
 const JOB_LABEL = { pdf: 'PDF', 'pdf-notes': 'Speaker’s copy', package: 'Package', 'package-zip': 'Zip', shots: 'Screenshots', present: 'Presenting window', test: 'Editor tests' };
 const AFTER = 'umage-redline-after';
+/* The switcher labels what is not a deck (the studio's pageKind, tools/lib/redline.js). */
+const KIND_TAG = { report: 'report', page: 'page', fragment: 'no review', off: 'review off' };
 
 export default async function umageDeckTools(rl) {
   const R = window.Reveal;
@@ -379,7 +381,7 @@ export default async function umageDeckTools(rl) {
         list.innerHTML = shown.map((d, i) => {
           const key = pageOf(d.rel), n = openCount(key);
           const name = /(^|\/)index\.html?$/i.test(d.rel) ? d.rel.replace(/\/?index\.html?$/i, '').split('/').pop() || 'repo root' : d.rel.split('/').pop();
-          return `<div class="umx-row${i === 0 ? ' sel' : ''}${key === here ? ' here' : ''}" data-i="${i}"><small>${esc(d.rel)}</small><b>${esc(name)}</b>`
+          return `<div class="umx-row${i === 0 ? ' sel' : ''}${key === here ? ' here' : ''}" data-i="${i}"><small>${esc(d.rel)}</small><b>${esc(name)}${KIND_TAG[d.kind] ? `<i class="umx-kind">${KIND_TAG[d.kind]}</i>` : ''}</b>`
             + `${n ? `<span class="cnt" title="open Redline notes">${n}</span>` : '<span></span>'}<button class="umx-hide" data-hide="${i}" title="Hide from this list and the studio's front page (switcher-ignore.json)">hide</button>`
             + (d.title ? `<span style="grid-column:1/-1">${esc(d.title)}</span>` : '') + '</div>';
         }).join('') || '<div class="umx-row"><span>Nothing matches.</span></div>';
@@ -539,6 +541,7 @@ const CSS = `
   .umx-row small { grid-column: 1 / -1; color: var(--fg-3); font-size: 11px; }
   .umx-row span { color: var(--fg-2); font-size: 12px; }
   .umx-row .cnt { color: #fff; background: var(--ink); border-radius: 9px; padding: 0 6px; font-size: 11px; font-weight: 650; }
+  .umx-row .umx-kind { font-style: normal; font-weight: 400; font-size: 10px; color: var(--fg-3); border: 1px solid var(--line); border-radius: 9px; padding: 0 6px; margin-left: 6px; vertical-align: 1px; }
   .umx-row.here b::after { content: '  · this deck'; color: var(--fg-3); font-weight: 400; }
   .umx-hide { color: var(--fg-3); font-size: 11px; padding: 2px 6px; border-radius: 6px; }
   .umx-hide:hover { color: var(--fg); background: var(--bg-2); }

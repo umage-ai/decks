@@ -841,6 +841,106 @@ function groups(env) {
       check(await sr(c, `!r.querySelector('.umx-modal') && !!r.querySelector('.umx-sheet:not([hidden])')`), '…nor the overlay’s keys');
     },
 
+    // A print report (and any other full page) gets Redline alone: comment and text edits save to
+    // the right file; fragments, opted-out pages and galleries get nothing.
+    async reports(c) {
+      reset();
+      const R = path.join(dir, 'reports');
+      const REPORT = 'reports/2026-12/status.html';
+      const reportFile = path.join(dir, REPORT);
+      const doc = (head, body) => `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n${head}\n</head>\n<body>\n${body}\n</body>\n</html>\n`;
+      fs.mkdirSync(path.join(R, '2026-12'), { recursive: true });
+      fs.mkdirSync(path.join(R, 'screenshots'), { recursive: true });
+      fs.writeFileSync(path.join(R, 'report.css'), '.wrap { max-width: 760px; margin: 40px auto; font: 20px/1.6 sans-serif; }\n');
+      const reportSrc = doc('<title>Status report</title>\n<link rel="stylesheet" href="../report.css">',
+        '<div class="wrap">\n  <h1>Programme status</h1>\n  <p class="lede">Overall on track &mdash; two risks remain.</p>\n  <h2>Risks</h2>\n  <p class="risk">Supplier delivery may slip a week.</p>\n</div>');
+      fs.writeFileSync(reportFile, reportSrc);
+      fs.writeFileSync(path.join(R, 'plain.html'), doc('<title>Plain page</title>', '<p>Just a page.</p>'));
+      fs.writeFileSync(path.join(R, 'partial.html'), '<!-- a fragment -->\n<section>\n  <p>Part of something.</p>\n</section>\n');
+      fs.writeFileSync(path.join(R, 'private.html'), doc('<title>Private</title>\n<meta name="decks-redline" content="off">', '<p>Not for review.</p>'));
+      fs.writeFileSync(path.join(R, 'screenshots', 'index.html'), doc('<title>Shots</title>', '<p>A gallery.</p>'));
+      const errors = [];
+      let listening = false;
+      c.on('Runtime.exceptionThrown', p => { if (listening) errors.push((p.exceptionDetails.exception && p.exceptionDetails.exception.description) || p.exceptionDetails.text); });
+      try {
+        const get = async (rel, ua = 'Mozilla/5.0 Chrome/140') => (await fetch(`${origin}/${rel}`, { headers: { accept: 'text/html', 'user-agent': ua } })).text();
+        const has = s => s.includes('data-redline-client');
+        const report = await get(REPORT);
+        check(has(report) && report.includes('data-decks-page'), 'a report gets Redline, and what opens it');
+        check(fs.readFileSync(reportFile, 'utf8') === reportSrc, '…in the response only, never in the file');
+        check(has(await get('reports/plain.html')), 'a plain full page gets it too');
+        check(!has(await get('reports/partial.html')), 'not a fragment (no <html>, no <body>)');
+        check(!has(await get('reports/private.html')), 'not a page with <meta name="decks-redline" content="off">');
+        check(!has(await get('reports/screenshots/')), 'not a screenshot gallery');
+        check(!has(await get(REPORT, 'Mozilla/5.0 HeadlessChrome/140')), 'not in headless Chrome');
+        check(!has(await get(REPORT + '?print-pdf')), 'not in ?print-pdf');
+        const deckPage = await get(`${DECK}/`);
+        check(has(deckPage) && !deckPage.includes('data-decks-page'), 'a deck is served as before (its own keys, no page boot)');
+        const listed = await (await fetch(`${origin}/_studio/decks`)).json();
+        const kindOf = rel => (listed.find(d => d.rel === rel) || {}).kind;
+        check(kindOf(REPORT) === 'report' && kindOf(`${DECK}/index.html`) === 'deck' && kindOf('reports/plain.html') === 'page'
+          && kindOf('reports/partial.html') === 'fragment' && kindOf('reports/private.html') === 'off', '/_studio/decks lists reports and says what each page is', JSON.stringify(listed.map(d => [d.rel, d.kind])));
+        check(/status\.html<\/small><b>status\.html <i>report<\/i>/.test(await (await fetch(`${origin}/`, { headers: { accept: 'text/html' } })).text()), 'the front page labels a report');
+
+        // In the browser: the launcher, no deck tools, nothing thrown.
+        await c.send('Runtime.enable');
+        await c.send('Page.navigate', { url: `${origin}/_studio/hello` });
+        await sleep(300);
+        await ev(c, `try { sessionStorage.clear(); localStorage.clear(); } catch (e) {}`);
+        listening = true;
+        await c.send('Page.navigate', { url: `${origin}/${REPORT}?redline` });
+        check(await srWait(c, `r.querySelector('.launcher') && r.querySelector('.launcher').offsetWidth > 0`, { tries: 60 }), 'the report shows Redline’s launcher');
+        await sleep(800);
+        check(await ev(c, `!window.umageRedline && !window.umageReview && !document.documentElement.classList.contains('umage-reviewing')`), 'the deck tools step aside');
+        const clickOn = async sel => {
+          const p = await ev(c, `(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: Math.round(b.x + 20), y: Math.round(b.y + b.height / 2) }; })()`);
+          await c.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y });
+          await sleep(150);
+          for (const type of ['mousePressed', 'mouseReleased']) await c.send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 });
+        };
+
+        // C: a comment, saved to .redline/ under the report's path.
+        await key(c, 'c');
+        check(await srWait(c, `/Comment/.test(r.querySelector('.bar button.on')?.textContent || '')`, { tries: 20 }), 'C opens Redline in comment mode');
+        await clickOn('.lede');
+        check(await srWait(c, `r.querySelector('.pop textarea')`, { tries: 20 }), 'a click on the report opens a comment');
+        await sr(c, `r.querySelector('.pop textarea').focus()`);
+        await type(c, 'Name the two risks here');
+        await key(c, 'Enter', 2);   // Ctrl+Enter
+        let note = null;
+        for (let i = 0; i < 30 && !note; i++) { await sleep(200); note = (await notes()).find(n => /Name the two risks/.test(n.text || n.body || JSON.stringify(n))); }
+        check(note && /\/reports\/2026-12\/status\.html/.test(note.page), 'the comment is saved, keyed by the report’s path', note ? note.page : 'no note');
+        const md = fs.existsSync(path.join(dir, '.redline')) ? JSON.stringify(fs.readdirSync(path.join(dir, '.redline'), { recursive: true })) : '';
+        check(/status/.test(md), '…in .redline/', md);
+
+        // E: a text edit, written into the report's own file.
+        await key(c, 'Escape');
+        await sleep(300);
+        await key(c, 'e');
+        check(await srWait(c, `/Text/.test(r.querySelector('.bar button.on')?.textContent || '')`, { tries: 20 }), 'E sets text mode');
+        await clickOn('.risk');
+        check(await srWait(c, `r.querySelector('.ed')`, { tries: 30 }), 'a click on a paragraph edits it');
+        await sr(c, `(() => { const ed = r.querySelector('.ed'); ed.focus(); const g = getSelection(), rg = document.createRange(); rg.selectNodeContents(ed); g.removeAllRanges(); g.addRange(rg); })()`);
+        await type(c, 'Supplier delivery slips a week.');
+        await key(c, 'Enter');
+        check(await srWait(c, `r.querySelector('.pop .btn.apply:not([disabled])')`, { tries: 40 }), 'Redline offers to apply it to the file');
+        await sr(c, `r.querySelector('.pop .btn.apply').click()`);
+        let written = false;
+        for (let i = 0; i < 30 && !written; i++) { await sleep(200); written = fs.readFileSync(reportFile, 'utf8').includes('slips a week'); }
+        const after = fs.readFileSync(reportFile, 'utf8');
+        const changed = after.split('\n').filter((l, i) => l !== reportSrc.split('\n')[i]);
+        check(written && changed.length === 1 && /<p class="risk">Supplier delivery slips a week\.<\/p>/.test(after), 'the edit lands in the report, one line', changed.join(' | '));
+        check(after.includes('&mdash;') && !after.includes('data-decks-page'), '…the rest of the file as it was');
+        check(await waitFor(c, `/slips a week/.test(document.querySelector('.risk')?.textContent || '')`, { tries: 50 }), 'the report reloads and shows it (live reload)');
+        await srWait(c, `r.querySelector('.bar')`, { tries: 30 });
+        listening = false;
+        check(errors.length === 0, 'nothing thrown on the report', errors.join('\n'));
+      } finally {
+        listening = false;
+        fs.rmSync(R, { recursive: true, force: true });
+      }
+    },
+
     // An outside write (an agent) reloads the deck and Redline comes back as it was.
     async reload(c) {
       reset();
