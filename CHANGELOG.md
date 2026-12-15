@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.1 — 2026-12-15
+
+- Tests: the offline handover test now waits for `window.decks.settled` before
+  it checks that `shared/project.js` / `local.js` ran, as `decks pdf`, `shoot`
+  and `check` already do. Those scripts load after Reveal is ready, and the
+  test read the page as soon as Reveal was ready, so on a slow machine
+  (Linux CI, the first and coldest deck) it raced them and failed. That is
+  why 0.3.0 was never published. The runtime is unchanged.
+- Tests: the same test no longer counts requests to the blank page Chrome is
+  attached through (its `/favicon.ico`, a 404 that lands late on Linux) as
+  files the deck failed to load.
+
 ## 0.3.0 — 2026-12-15
 
 - **The project's CSS comes after the engine's.** `shared/styles.css` is now
