@@ -323,6 +323,89 @@ function groups(env) {
       }
     },
 
+    // decks publish, no browser: argv substitution, dry run, exit codes, --skip-package.
+    async publish() {
+      const run = (args, cwd) => { try { return { code: 0, out: execFileSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', stdio: 'pipe' }) }; }
+        catch (e) { return { code: e.status, out: String(e.stdout || '') + String(e.stderr || '') }; } };
+      const p = fs.mkdtempSync(path.join(os.tmpdir(), 'decks-publish-'));
+      try {
+        run(['init', p, '--no-redline'], p);
+        const title = 'Q3 "review" & \'plan\' $HOME; echo pwned';
+        check(run(['new', 'talks/q3', '--title', title], p).code === 0, 'a deck to publish');
+        // The command is a stand-in that records the arguments it was given.
+        const rec = path.join(p, 'rec.js');
+        fs.writeFileSync(rec, 'require("fs").writeFileSync(process.argv[2], JSON.stringify(process.argv.slice(3)));\nprocess.exit(+process.env.REC_EXIT || 0);\n');
+        const out = path.join(p, 'argv.json');
+        const q = s => '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+        const cfg = publish => fs.writeFileSync(path.join(p, 'decks.json'), JSON.stringify({ ignore: ['shared/'], publish }) + '\n');
+        const command = q(process.execPath) + ' ' + q(rec) + ' ' + q(out) + ' {package} --state={deck}/state.json --title {title} -n {name} --pdf {pdf} \'it is\' x';
+        const got = () => JSON.parse(fs.readFileSync(out, 'utf8'));
+
+        fs.writeFileSync(path.join(p, 'decks.json'), JSON.stringify({ ignore: ['shared/'] }));
+        const none = run(['publish', 'talks/q3'], p);
+        check(none.code !== 0 && /No "publish" in decks\.json/.test(none.out) && /"command"/.test(none.out), 'no publish configured: an error that shows how to add one', none.out.slice(0, 200));
+
+        cfg(command);
+        const deckDir = path.join(p, 'talks', 'q3');
+        const dry = run(['publish', 'talks/q3', '--dry-run', '--', 'more args'], p);
+        check(dry.code === 0 && !fs.existsSync(out) && !fs.existsSync(path.join(deckDir, 'package')), '--dry-run runs and packages nothing', dry.out.slice(0, 200));
+        check(dry.out.includes(JSON.stringify(title)) && dry.out.includes(JSON.stringify(path.join(deckDir, 'package'))) && dry.out.includes(JSON.stringify('more args')),
+          '--dry-run prints each resolved argument, extras included', dry.out.slice(0, 600));
+
+        const r = run(['publish', 'talks/q3'], p);
+        check(r.code === 0 && fs.existsSync(out), 'publish packages, then runs the command', r.out.slice(-300));
+        if (fs.existsSync(out)) {
+          const a = got();
+          check(a[0] === path.join(deckDir, 'package') && a[1] === '--state=' + deckDir + '/state.json' && a[2] === '--title' && a[3] === title && a[4] === '-n' && a[5] === 'q3',
+            'placeholders each fill one argument: a title with spaces and quotes stays whole', JSON.stringify(a));
+          check(a[6] === '--pdf' && a[7] === 'it is' && a[8] === 'x' && a.length === 9, 'quotes group words; an empty {pdf} argument is left out', JSON.stringify(a));
+        }
+        check(fs.existsSync(path.join(deckDir, 'package', 'index.html')) && !fs.existsSync(path.join(deckDir, 'package', 'q3.pdf')), 'the package was made, without a PDF unless asked');
+
+        // --skip-package: no rebuild, so a marker in the package survives.
+        const marker = path.join(deckDir, 'package', 'marker.txt');
+        fs.writeFileSync(marker, 'x');
+        fs.rmSync(out);
+        check(run(['publish', 'talks/q3', '--skip-package'], p).code === 0 && fs.existsSync(marker) && fs.existsSync(out), '--skip-package publishes the package as it is');
+        fs.rmSync(path.join(deckDir, 'package'), { recursive: true });
+        const miss = run(['publish', 'talks/q3', '--skip-package'], p);
+        check(miss.code !== 0 && /decks package/.test(miss.out), '--skip-package without a package says so', miss.out.slice(0, 200));
+
+        // Exit code passes through; the string form and a failing command.
+        cfg({ command: command + ' y' });
+        check(run(['publish', 'talks/q3', '--skip-package', '--dry-run'], p).code === 0, 'the object form works');
+        fs.mkdirSync(path.join(deckDir, 'package'), { recursive: true });
+        fs.writeFileSync(path.join(deckDir, 'package', 'index.html'), '<html></html>');
+        process.env.REC_EXIT = '7';
+        try { check(run(['publish', 'talks/q3', '--skip-package'], p).code === 7, "the command's exit code is decks' exit code"); }
+        finally { delete process.env.REC_EXIT; }
+        cfg(q(process.execPath) + ' -e "process.exit(3)"');
+        check(run(['publish', 'talks/q3', '--skip-package'], p).code === 3, 'exit code 3 passes through for the string form');
+        // A .cmd shim (what npm installs on Windows) must get the same arguments, whole.
+        if (process.platform !== 'win32') process.stdout.write(' (.cmd shim case skipped: not Windows)');
+        else {
+          const evil = '; echo pwned & echo pwned | echo %PATH% "quoted" ^caret \'single\' (x) trailing\\';
+          run(['new', 'talks/evil', '--title', evil], p);
+          fs.writeFileSync(path.join(p, 'shim.cmd'), '@echo off\r\n"' + process.execPath + '" "' + rec + '" "' + out + '" %*\r\n');
+          cfg('"' + path.join(p, 'shim.cmd') + '" {title} {name}');
+          fs.rmSync(out, { force: true });
+          const w = run(['publish', 'talks/evil', '--no-pdf'], p);
+          const a = fs.existsSync(out) ? got() : null;
+          check(w.code === 0 && a && a.length === 2 && a[0].replace(/\s+/g, ' ') === evil.replace(/\s+/g, ' ') && a[1] === 'evil', 'a .cmd shim receives the injection title as one argument', JSON.stringify(a) + w.out.slice(-200));
+          check(!/pwned$/m.test(w.out.replace(/echo pwned/g, '')), 'nothing in the title was run as a command');
+        }
+        cfg('nonexistent-publisher-xyz {package}');
+        check(run(['publish', 'talks/q3', '--skip-package'], p).code !== 0, 'a command that cannot start fails');
+        // A relative path in the command is the project's, not the deck's.
+        fs.mkdirSync(path.join(p, 'tools'), { recursive: true });
+        fs.copyFileSync(rec, path.join(p, 'tools', 'rec.js'));
+        fs.rmSync(out, { force: true });
+        cfg(q(process.execPath) + ' tools/rec.js argv.json {name}');
+        const rel = run(['publish', 'talks/q3', '--skip-package'], p);
+        check(rel.code === 0 && fs.existsSync(out) && got()[0] === 'q3', 'the command runs in the project folder: tools/rec.js and argv.json are found there', rel.out.slice(-300));
+      } finally { fs.rmSync(p, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }
+    },
+
     // The CLI, no browser: init, new, and update's manifest rules.
     async cli() {
       const run = (args, cwd) => { try { return { code: 0, out: execFileSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', stdio: 'pipe' }) }; }
@@ -1034,13 +1117,13 @@ async function main() {
   const names = Object.keys(all).filter(n => !ONLY || ONLY.includes(n));
   const t0 = Date.now();
   try {
-    for (const n of ['cli', 'design', 'studio'].filter(x => names.includes(x))) {
+    for (const n of ['cli', 'design', 'publish', 'studio'].filter(x => names.includes(x))) {
       current = { name: n, checks: [], failed: false }; results.push(current);
       process.stdout.write(`  ${n}…`);
       try { await all[n](); } catch (err) { check(false, 'threw', err.stack); }
       process.stdout.write(current.failed ? ' FAIL\n' : ' ok\n');
     }
-    const browserGroups = names.filter(n => !['studio', 'cli', 'design'].includes(n));
+    const browserGroups = names.filter(n => !['studio', 'cli', 'design', 'publish'].includes(n));
     if (browserGroups.length) {
       await withChrome(env.origin + '/', async c => {
         await c.send('Page.enable');
