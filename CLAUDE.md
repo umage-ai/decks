@@ -9,11 +9,12 @@ guide every project gets) and `README.md`; this page is for **changing** it.
 ```
 bin/decks.js              # the CLI: init / update / new, and the tool commands
 shared/                   # THE RUNTIME — what `decks init` copies into a project
-│   ├── styles.css        #   every visual rule (layout, components, print)
-│   ├── scripts.js        #   reveals, live reload, review hook
+│   ├── styles.css        #   what a deck links: imports theme, engine, project, local CSS IN THAT ORDER
+│   ├── engine.css        #   every visual rule (layout, components, print); the maintainer checks read it
+│   ├── scripts.js        #   reveals, live reload, review hook; loads project.js + local.js (window.decks)
 │   ├── theme.css         #   this repo's own default-theme pick (project-owned: never shipped)
-│   ├── project.css       #   the project's own slide CSS (project-owned: written once by init)
-│   ├── local.css         #   a decks repo's additions to its design (project-owned; empty here)
+│   ├── project.css/.js   #   the project's own slide CSS / runtime (project-owned: written once by init)
+│   ├── local.css/.js     #   a decks repo's additions to its design (project-owned; empty here)
 │   ├── themes/default/   #   the neutral theme projects start on
 │   ├── slides/*.html     #   the example partials (ten; not a catalogue)
 │   ├── docs/             #   DECKS.md (the guide) + slides/ (per-partial docs, generated;
@@ -40,7 +41,7 @@ slide-library/            # generated (`node bin/decks.js library`): browse ever
 **This repo is itself a project** (`decks.json`, `shared/theme.css`), so
 every command works here: `node bin/decks.js studio --open` and open
 `/slide-library/`. The maintainer checks — slide docs fresh, no literal
-colours in `styles.css`, the reveal cascade audit, every component reachable
+colours in `engine.css`, the reveal cascade audit, every component reachable
 from a partial — run only here (`check.js`, `MAINTAINER`).
 
 ## Rules
@@ -66,7 +67,7 @@ from a partial — run only here (`check.js`, `MAINTAINER`).
   before it becomes a partial here. Projects build their own slides, with
   CSS in their `shared/project.css`.
 - **A new partial** needs its file in `shared/slides/`, its styles in
-  `styles.css`, an entry in `GROUPS` (`tools/build-slide-library.js`) and in
+  `engine.css`, an entry in `GROUPS` (`tools/build-slide-library.js`) and in
   `ROUTING`, then `node bin/decks.js library` and the docs rebuild. The
   builders refuse to run otherwise.
 - **A new knob** in `scripts.js` gets a row in Settings

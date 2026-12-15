@@ -347,8 +347,8 @@ Tell the user:
 
 ## Guardrails
 
-- **Inside `shared/`, only `shared/themes/<name>/`, `shared/theme.css` and
-  `shared/project.css` are the project's.** Everything else is replaced by `decks update`; a fix
+- **Inside `shared/`, only `shared/themes/<name>/`, `shared/theme.css`,
+  `shared/project.css` and `shared/project.js` are the project's.** Everything else is replaced by `decks update`; a fix
   needed there is upstream work — ask.
 - **Download, never hotlink.** Fonts, logos and images are copied into the
   project; a deck must work offline and in a PDF.
@@ -360,7 +360,9 @@ Tell the user:
 - **A theme is not a layout.** The theme carries the identity. The
   brand's layout choices (title style, mark position, agenda, tracker) go
   in `shared/project.css` and `brand/slides/`, never in component
-  overrides inside the theme.
+  overrides inside the theme. A device mock that stays dark on paper takes
+  `data-theme="dark"` on its element; never add a selector to the theme's
+  dark block (the `themes` check refuses it).
 - **The examples are not a house style.** Do not copy
   `examples/corporate` or its theme into a brand; take its
   mechanics and design the rest for this brand.

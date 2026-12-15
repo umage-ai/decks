@@ -8,7 +8,8 @@
      <deck>/package/
        index.html          the deck, with every path rewritten local
        assets/             the deck's own images
-       shared/             styles.css, scripts.js, the print marks,
+       shared/             styles.css (+ engine, project, local CSS), scripts.js
+                             (+ project.js, local.js), the print marks,
                              reveal.js (shared/vendor/reveal/),
                              and only the shared assets this deck uses
        vendor/             Red Hat Display as .woff2 files, and
@@ -160,8 +161,9 @@ async function main() {
      shipped all of them would be handing over other people's material. */
   const sharedDir = path.join(ROOT, 'shared');
   const outShared = path.join(out, 'shared');
-  // styles.css imports theme.css, project.css and local.css: all three travel with it.
-  for (const f of ['styles.css', 'theme.css', 'project.css', 'local.css', 'scripts.js', 'logo.svg']) {
+  // styles.css imports theme.css, engine.css, project.css and local.css; scripts.js
+  // loads project.js and local.js. All of them travel with it.
+  for (const f of ['styles.css', 'theme.css', 'engine.css', 'project.css', 'local.css', 'scripts.js', 'project.js', 'local.js', 'logo.svg']) {
     const p = path.join(sharedDir, f);
     if (fs.existsSync(p)) copyFile(p, path.join(outShared, f));
   }

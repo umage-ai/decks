@@ -1,6 +1,6 @@
 {
   "name": "@umage.ai/decks",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Presentations as plain HTML on reveal.js: a vendored design system, a local studio with live reload and in-deck review (Redline), PDF and offline-package export, and agent skills to build decks with.",
   "license": "MIT",
   "author": "umage.ai <morten@umage.ai>",

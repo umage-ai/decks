@@ -123,7 +123,7 @@ function tokensIn(css, blockStart) {
   return out;
 }
 
-/* ------------------------------------- 4. no literal colours in styles.css */
+/* ---------------- 4. no literal colours in engine.css (styles.css's rules) */
 
 /* Everything below the token block must name a token, so a deck can be
    flipped end to end. The exceptions are real and documented at :root; each
@@ -143,7 +143,7 @@ const COLOUR_EXCEPTIONS = [
 ];
 
 function checkColours() {
-  const css = read('shared/styles.css');
+  const css = read('shared/engine.css');
   const head = css.indexOf('/* ===== Slide-library index');
   if (head < 0) { fail('colours', 'could not find the end of the token block.'); return; }
   let body = css.slice(head);
@@ -297,7 +297,7 @@ const family = prop => [prop, ...(EXPANDS[prop] || []),
   ...Object.entries(EXPANDS).filter(([, v]) => v.includes(prop)).map(([k]) => k)];
 
 function checkRevealCascade() {
-  const css = read('shared/styles.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = read('shared/engine.css').replace(/\/\*[\s\S]*?\*\//g, '');
 
   /* Which element each class is actually used on, read out of the partials.
      It is the only way to catch the other half of this trap: `.dim-footer`
@@ -414,7 +414,7 @@ const COMPONENT_EXCEPTIONS = {
 };
 
 function checkComponentsReachable() {
-  const css = read('shared/styles.css');
+  const css = read('shared/engine.css');
   const dir = path.join(ROOT, 'shared', 'slides');
 
   /* What the library makes findable: markup classes, plus any class named in
@@ -541,7 +541,12 @@ function checkLinks() {
         try { id = decodeURIComponent(target); } catch (e) { /* keep it raw */ }
         if (!ids.has(id)) missing.add('#' + target);
       }
-      if (missing.size) {
+      /* The generated library holds partials, not a deck: an agenda partial's
+         links name the section ids a real deck gives its dividers. A note. */
+      if (missing.size && /^slide-library(\/|$)/.test(deck)) {
+        note('links', `${p} links to ${[...missing].join(', ')}, which no slide in the library has —\n`
+          + '    a partial pointing at a deck\'s section dividers. Fine in the partial; a deck gives the dividers those ids.');
+      } else if (missing.size) {
         fail('links', `${p} links to ${[...missing].join(', ')}, but no element has ${missing.size > 1 ? 'those ids' : 'that id'}.\n`
           + '    The click does nothing live and the PDF carries a dead link — fix the href or put the id on the slide.');
       }
@@ -723,6 +728,17 @@ function checkThemes() {
     fail('themes', 'shared/styles.css no longer @imports theme.css first —\n'
       + '    a deck without a brand theme would have no palette at all.');
   }
+  /* THE ORDER IS THE CASCADE: the project's CSS after the engine's, so a
+     project rule that ties an engine rule wins. Before 0.3 styles.css held
+     the engine's rules itself and imported project.css above them, and
+     every tie went to the engine without a word (see styles.css's header). */
+  const imports = [...styles.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/@import url\("([^"]+)"\)/g)].map(m => m[1]);
+  const ORDER = ['theme.css', 'engine.css', 'project.css', 'local.css'];
+  if (imports.join() !== ORDER.join()) {
+    fail('themes', `shared/styles.css imports ${imports.join(', ') || 'nothing'} — it must import exactly\n`
+      + `    ${ORDER.join(', ')}, in that order: the project's CSS after the engine's.\n`
+      + '    An older or edited styles.css: decks update --force brings it back.');
+  }
   for (const name of names) {
     const css = read(`shared/themes/${name}/theme.css`);
     if (/--default-theme\s*:/.test(css.replace(/\/\*[\s\S]*?\*\//g, ''))) {
@@ -753,7 +769,10 @@ function checkThemes() {
     const sel = css.slice(css.indexOf(THEME_DARK), css.indexOf('{', css.indexOf(THEME_DARK))).trim();
     if (umageDarkSel && sel !== umageDarkSel) {
       fail('themes', `${rel}: the dark block's selector list differs from themes/${DEF} —\n`
-        + `    it must be exactly:\n      ${umageDarkSel.replace(/\n/g, '\n      ')}`);
+        + `    it must be exactly:\n      ${umageDarkSel.replace(/\n/g, '\n      ')}\n`
+        + '    Something that must stay dark on paper (a phone or terminal mock) needs no\n'
+        + '    selector here: put data-theme="dark" on its element (in the partial) and it\n'
+        + '    is already a dark island, in every theme ("Light and dark" in DECKS.md).');
     }
     for (const [surface, toks] of [['dark', dark], ['paper', light]]) {
       const missing = THEME_PALETTE.filter(t => toks[t] === undefined);
@@ -843,7 +862,7 @@ function checkDesign() {
   if (!design.designsOf(ROOT, PROJECT.config).length) return fail('design', 'decks.json "mode": "decks" names no "design" (a git URL).');
   if (!design.readManifest(ROOT)) return fail('design', 'the design is not here yet: run decks update.');
   for (const x of design.extensions(ROOT, PROJECT.config)) {
-    const what = x.kind === 'css' ? 'CSS in shared/local.css' : `${x.kind === 'new' ? 'new' : 'changed'}: ${x.rel}`;
+    const what = x.kind === 'css' ? 'CSS in shared/local.css' : x.kind === 'js' ? 'code in shared/local.js' : `${x.kind === 'new' ? 'new' : 'changed'}: ${x.rel}`;
     if (!PROJECT.extend) fail('design', `${what}, but decks.json "extend" is false: this repo uses its design as it is. Move it to the design repo, or take the design's copy (decks update --force).`);
     else if (!x.sent) note('design', `${what} — not in the design yet (decks design contribute)`);
   }

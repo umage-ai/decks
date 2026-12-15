@@ -9,8 +9,8 @@
    (decks.json "mode": "decks"): there theme.css and project.css belong to
    the design, so a slide the design does not cover gets its CSS here.
    `npx decks design contribute` sends these rules back to the design,
-   where they join its project.css. Elsewhere it stays empty: write in
-   project.css.
+   where they join its project.css. Its runtime goes in shared/local.js the same way.
+   Elsewhere it stays empty: write in project.css.
 
    The same rules as project.css: colours through tokens only, both
    surfaces (T), classes named after the component, not the deck.

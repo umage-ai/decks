@@ -28,9 +28,11 @@
    block also carries the "islands" — an explicit dark slide, or a depicted
    phone with data-theme="dark", inside a paper deck — at (0,2,0), which
    beats the paper block's (0,1,0) regardless of order. Keep the order:
-   dark, then paper.
+   dark, then paper. The island list is the same in every theme (decks
+   check holds it): a project's own device mock is not added to it, it
+   takes data-theme="dark" on its element and is an island already.
 
-   URLS ARE RELATIVE TO THIS FILE. --mark is registered in styles.css as a
+   URLS ARE RELATIVE TO THIS FILE. --mark is registered in engine.css as a
    <url> (@property), which makes the browser resolve it against the sheet
    that DECLARES it. ===== */
 

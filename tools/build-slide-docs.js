@@ -329,7 +329,8 @@ for (const name of onDisk) {
   out += `   layout is markup in the deck plus its CSS in \`shared/project.css\` (the\n`;
   out += `   project's own stylesheet, never touched by \`decks update\`); one worth\n`;
   out += `   reusing becomes a partial in the project's partials folder\n`;
-  out += `   (\`decks.json\` "partials"). Never edit \`shared/styles.css\`.\n`;
+  out += `   (\`decks.json\` "partials"). Behaviour it needs goes in\n`;
+  out += `   \`shared/project.js\`. Never edit \`shared/styles.css\` or \`engine.css\`.\n`;
   out += `2. **Every slide is 1280x720 and overflow is SILENT** — no scrollbar, no\n`;
   out += `   error. The "Hard limits" section of each doc is the budget. Verify with\n`;
   out += `   \`node tools/check.js --visual\`, never by eye alone. A paged document\n`;

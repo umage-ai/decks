@@ -80,9 +80,16 @@ const onDisk = fs.readdirSync(SLIDES)
   .filter(f => f !== 'cover' && f !== 'outro');   // the frame: first and last, not in a group
 const missing = onDisk.filter(f => !listed.has(f));
 /* A project's own partials that the runtime does not have get a group of
-   their own, before the paged formats: the project cannot edit GROUPS. */
+   their own, before the paged formats: the project cannot edit GROUPS.
+   Except the paged ones: by the same naming as the built-ins, page-* is a
+   paper page and card-* a social card, and each joins the library of its
+   format. On a 16:9 slide a 1810px page or a 640px card can only overflow. */
+const PAGED_PREFIX = [['page-', 'Handout pages'], ['card-', 'Social cards']];
 const projectOnly = [...SOURCES.keys()].filter(n => !listed.has(n) && !onDisk.includes(n) && n !== 'cover' && n !== 'outro').sort();
-if (projectOnly.length) GROUPS.splice(GROUPS.findIndex(([g]) => g === 'Handout pages'), 0, ['This project', projectOnly.map(n => [n, n])]);
+const pagedGroup = n => (PAGED_PREFIX.find(([p]) => n.startsWith(p)) || [])[1];
+for (const n of projectOnly.filter(pagedGroup)) GROUPS.find(([g]) => g === pagedGroup(n))[1].push([n, n]);
+const projectSlides = projectOnly.filter(n => !pagedGroup(n));
+if (projectSlides.length) GROUPS.splice(GROUPS.findIndex(([g]) => g === 'Handout pages'), 0, ['This project', projectSlides.map(n => [n, n])]);
 const ghosts = [...listed].filter(f => !onDisk.includes(f));
 if (ghosts.length) {
   console.error('GROUPS names a partial that does not exist: ' + ghosts.join(', '));
@@ -154,6 +161,21 @@ for (const [group, entries] of GROUPS.filter(([g]) => FORMAT_LIBRARIES[g])) {
 
 const rel = f => path.relative(ROOT, f).split(path.sep).join('/');
 
+/* A partial's in-deck links (an agenda's href="#introduction") point at
+   section ids that a real deck gives its dividers, and that the library has
+   no reason to have. Worth saying, never a failure: the partial is right,
+   and `decks check` only notes it for the generated library (checkLinks). */
+const ids = new Set();
+for (const b of builds) for (const m of b.doc.replace(/<!--[\s\S]*?-->/g, '').matchAll(/\sid\s*=\s*["']([^"']+)["']/gi)) ids.add(m[1]);
+const deadLinks = new Map();
+for (const b of builds) {
+  for (const m of b.doc.replace(/<!--[\s\S]*?-->/g, '').matchAll(/\shref\s*=\s*["']#([^"'/][^"']*)["']/gi)) {
+    if (!ids.has(m[1])) deadLinks.set('#' + m[1], rel(b.out));
+  }
+}
+const noteDeadLinks = () => deadLinks.size && console.log(`note: ${[...deadLinks.keys()].join(', ')} link to ids no slide in the library has `
+  + '(a partial\'s agenda pointing at a deck\'s section dividers) — fine in the partial; in a deck, give the dividers those ids.');
+
 if (process.argv.includes('--check')) {
   // Normalise line endings: git checks these out as CRLF on Windows while we
   // always write LF, so a raw compare reports "stale" on every clean tree.
@@ -166,6 +188,7 @@ if (process.argv.includes('--check')) {
     }
   }
   console.log('slide-library is up to date (' + builds.map(b => b.count).join(' + ') + ' slides)');
+  noteDeadLinks();
   process.exit(0);
 }
 
@@ -184,4 +207,5 @@ for (const [from, name] of [['screenshot.png', 'example.png']]) {
   }
 }
 console.log(`${listed.size} partials`);
+noteDeadLinks();
 console.log('Re-export the PDF if you are handing it round: decks pdf slide-library');

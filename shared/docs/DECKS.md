@@ -11,11 +11,13 @@ project's own rules in its `CLAUDE.md` / `AGENTS.md`, not here.
 your-project/
 ├── decks.json                # project settings (all optional)
 ├── shared/                   # the runtime — owned by the tool, refreshed by `decks update`
-│   ├── styles.css            # every visual rule
+│   ├── styles.css            # what a deck links: imports theme, engine, project, local CSS
+│   ├── engine.css            # every visual rule of the engine
 │   ├── scripts.js            # reveals, formats, live reload, …
 │   ├── theme.css             # YOURS: which theme is the default
 │   ├── project.css           # YOURS: the CSS for slides you build
-│   ├── local.css             # YOURS, in a decks repo: additions to a design from another repo
+│   ├── project.js            # YOURS: their runtime, if they need one (see "Your own runtime")
+│   ├── local.css, local.js   # YOURS, in a decks repo: additions to a design from another repo
 │   ├── themes/default/       # the theme you start with; add your own beside it
 │   ├── slides/*.html         # example slides — paste, or + in the studio
 │   ├── docs/                 # this guide, the per-partial docs, INSPIRATION.md, TECHNIQUES.md
@@ -29,7 +31,7 @@ your-project/
 
 **`shared/` is the tool's.** `shared/.decks-manifest.json` lists the files it
 owns; `decks update` replaces those and nothing else — not `theme.css`,
-not `project.css`, not a theme or asset folder you added — and reports any
+not `project.css` or `project.js`, not a theme or asset folder you added — and reports any
 file you edited instead of overwriting it (`--force` overwrites). So: your
 themes go in `shared/themes/<name>/`, the CSS for slides you build in
 `shared/project.css`, your images in the deck's folder or a folder of your
@@ -124,16 +126,17 @@ hybrid repo: what the design does not cover, the repo adds, and it works
 at once for everyone who pulls:
 
 - a new slide's CSS goes in **`shared/local.css`** (styles.css imports it
-  after `project.css`, which is the design's here);
+  after `project.css`, which is the design's here), and its runtime in
+  **`shared/local.js`** (loaded after the design's `project.js`);
 - a new partial goes in one of the design's partial folders, a new theme
   in `shared/themes/<name>/`; an edit to a design file is allowed too.
 
 `decks design` lists these changes; **`decks design contribute`** sends
 them back: a branch in the design repo with the files (and `local.css`'s
-rules added to its `project.css`), checked with the design's own checks,
+rules added to its `project.css`, `local.js`'s code to its `project.js`), checked with the design's own checks,
 pushed, and a pull request opened on GitHub (other hosts: it prints the
 branch). The design's owners decide what goes in. Once it is merged, the
-next `decks update` takes the design's copies and `local.css` starts over.
+next `decks update` takes the design's copies and `local.css` / `local.js` start over.
 Without push access to the design it warns and saves a patch in `.decks/`
 for someone who has. `decks check` lists what has not gone back yet.
 
@@ -184,16 +187,17 @@ directly, or run `decks studio`.
 
 ## Design system
 
-The shared layout lives in `shared/styles.css`, which is the tool's. All
+The shared layout lives in `shared/engine.css`, which `shared/styles.css` —
+the one stylesheet a deck links — imports; both are the tool's. All
 *identity* decisions — colours, type, wordmark — live in the deck's **theme**,
 `shared/themes/<name>/theme.css` (see *Themes* below). The project's own
 layouts live in **`shared/project.css`**: `decks init` writes it once,
 `decks update` never touches it, and `styles.css` imports it right after the
-theme, so every deck has it. A colour change goes in the theme; a slide the
-examples do not cover gets its classes in `project.css`. Never inline styles
-in a deck's `index.html`, and never edit `styles.css` in a project: to
-change a shared component, out-specify it from `project.css`
-(`.reveal .my-thing`).
+engine's rules, so every deck has it and it wins a tie with them. A colour change goes in the theme; a slide the
+examples do not cover gets its classes in `project.css` (and its behaviour,
+if any, in `project.js`: see *Your own runtime*). Never inline styles
+in a deck's `index.html`, and never edit `styles.css` or `engine.css` in a project: to
+change a shared component, override it from `project.css`.
 
 ### Tokens (declared by the theme)
 
@@ -335,7 +339,14 @@ only way the surface changes rather than just the type on it.
   `data-theme="dark"` on the element that depicts it: that makes it a dark
   island (`:root, [data-theme="light"] [data-theme="dark"]` in the theme),
   so the whole dark palette, plain inherited `color` included, applies
-  inside it on a paper slide.
+  inside it on a paper slide — in every theme, on the deck's surface, a
+  slide's and the one T pins. **This is the supported way for a project's
+  own mock too**: write `data-theme="dark"` into the partial's markup and
+  style the mock with tokens in `project.css`. Do not add its class to a
+  theme's dark block: the `themes` check holds every theme to the same
+  two-selector island list (a theme that lists more would be dark in some
+  places only in that brand), and the attribute already does the job with
+  no selector at all.
 - **Status colours** (`--ok`, `--warn`, `--bad`, `--info`). Green stays green;
   only its lightness is retuned, because the neons are for black and glare on
   paper.
@@ -384,7 +395,9 @@ which is how a new theme or a new partial gets checked against the other.
   blocks with the same selectors** (`:root` for knobs; `:root, <dark islands>`
   for dark; `[data-theme="light"]` for paper) and wins by coming later. Read
   the header of `themes/default/theme.css` before writing one — the selector
-  shape is load-bearing.
+  shape is load-bearing. The dark selector list is fixed; something that
+  stays dark on paper (a phone mock) takes `data-theme="dark"` on its
+  element instead (see *Light and dark*).
 - **A theme supplies**: the full palette on both surfaces; `--font-sans`,
   `--font-mono` and `--font-label` (the face uppercase labels are set in —
   the sans, or a mono for a technical voice); and the knobs `styles.css`
@@ -1173,10 +1186,63 @@ own, listed in `decks.json`, with their CSS in `shared/project.css`:
 
 + Slide offers them beside the tool's; one with the same name as a tool
 partial replaces it (that is how a project gets *its* outro and *its*
-cover); and `decks library` shows the rest under *This project*. Write them
+cover); and `decks library` shows the rest under *This project* — except
+`page-*` (a paper page) and `card-*` (a social card), which join the page
+and card libraries (`slide-library/pages/`, `/social/`) in their own
+format, as the tool's do. A partial's in-deck links that name a deck's
+section ids (an agenda's `href="#introduction"`) have no target in the
+library: `decks library` and `decks check` note it, and do not fail. Write them
 like the tool's: a comment at the top that says what the layout is for and
 where it breaks, paths written for a deck one folder down (`../shared/…`,
 `../brand/…`) — + Slide rewrites them for deeper decks.
+
+### Your own runtime: project.js
+
+`project.css` styles slides the engine does not have; **`shared/project.js`**
+gives them behaviour: a live background on the title slide, a lightbox, a
+timer, a marquee. It is the project's like `project.css` — `decks init`
+writes it (a comment, nothing else), `decks update` never touches it,
+`decks package` ships it, and in a design repo it is part of the design
+that `decks update` copies into each decks repo. A decks repo adds its own
+in **`shared/local.js`**, loaded after it, which `decks design contribute`
+sends back like `local.css`.
+
+No deck names it: `scripts.js` loads `project.js`, then `local.js`, in every
+deck — old ones included — after its own runtimes, so the review tools have
+already read the slides as written (whatever the script clones or inserts is
+never taken for source). A missing file is not an error. Everything goes
+through `window.decks`:
+
+| | |
+|---|---|
+| `decks.ready(fn)` | `fn(Reveal)` once the deck is laid out: Reveal ready, and in print once its PDF layout exists. Registered late, it runs at once. Return a Promise for async work: `decks pdf`, `shoot` and `check --visual` wait for it (up to 10s). |
+| `decks.slide(fn)` | `fn(slide, previous)` for the slide on screen: at ready, then on every slide change. Never in print. |
+| `decks.overview(fn)` | `fn(open)` when the overview grid (Esc) opens or closes. |
+| `decks.print` | `?print-pdf`: every slide at once, in its finished state (`html.print-export`). |
+| `decks.showAll()` | `html.show-all` now: print, the overview grid, a paged document's page view. |
+| `decks.present`, `decks.receiver` | presenting (`?present`); a speaker-view preview frame. |
+| `decks.paged`, `decks.format`, `decks.base` | a paged format and its name (`a4`, `carousel`, `deck`); the URL of `shared/`. |
+| `decks.settled` | true once both files ran and every ready Promise resolved: what the tools wait for. |
+
+```js
+// shared/project.js — a ticking clock on every .live-clock, frozen on paper
+decks.ready(function () {
+  var clocks = document.querySelectorAll('.reveal .live-clock');
+  var draw = function () { clocks.forEach(function (c) { c.textContent = new Date().toLocaleTimeString(); }); };
+  draw();
+  if (decks.print) return;            // print shows the finished state: no motion
+  setInterval(function () { if (!decks.showAll()) draw(); }, 1000);
+});
+```
+
+The rules: **print and the grid show every slide finished** — when
+`decks.print` or `decks.showAll()` is true, draw the end state and start
+nothing that moves (in print, each section is inside a `.pdf-page`: select
+`.reveal section`, not `.slides > section`). **Hook in by class**, never by
+slide number. **Nothing may need the network** (a package opens offline).
+**Hold still while reviewing** (`html.umage-reviewing`), and **skip heavy
+work in `decks.receiver`** frames. Its CSS goes in `project.css`, which
+since 0.3 comes after the engine's rules (see *Two cascade traps*).
 
 ### The library is a ratchet — leave it better than you found it
 
@@ -1211,6 +1277,15 @@ which beats any bare single-class rule at **(0,1,0)**:
 - `color` on an `<a>` is silently overridden and links render browser-blue.
 
 Scope past it (`.reveal .my-class`).
+
+**Your CSS comes after the engine's.** `styles.css` imports, in order,
+`theme.css`, `engine.css` (every rule of the engine), `project.css` and
+`local.css`, so a project rule that ties an engine rule on specificity wins
+(`.team-card h3` over the engine's `.reveal h3`). Before 0.3 the engine's
+rules sat in `styles.css` itself, below its imports, and every tie went to
+the engine — a template that links `project.css` a second time after
+`styles.css` was the workaround, and can drop that line now. `decks check`
+fails a `styles.css` whose imports are out of that order.
 
 ## Presenting and handing over
 

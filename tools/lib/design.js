@@ -19,6 +19,7 @@
 
    The repo may EXTEND its design (unless decks.json "extend": false):
      · CSS in shared/local.css (styles.css imports it after project.css);
+     · runtime in shared/local.js (scripts.js loads it after project.js);
      · new files where the design keeps its files — a new theme in
        shared/themes/<name>/, a new partial in a partials folder;
      · edits to the design's own files.
@@ -51,9 +52,15 @@ const { hashFile, walk, copy, readJson } = require('./files');
 const PKG = path.resolve(__dirname, '..', '..');
 const MANIFEST = 'shared/.design-manifest.json';
 const LOCAL_CSS = 'shared/local.css';
+const LOCAL_JS = 'shared/local.js';
+/* A decks repo's additions, and the design file each one joins when it is contributed. */
+const LOCALS = [
+  { rel: LOCAL_CSS, into: 'shared/project.css', kind: 'css' },
+  { rel: LOCAL_JS, into: 'shared/project.js', kind: 'js' },
+];
 const CHECKOUTS = '.decks/design';
 /* brand/BRAND.md is where the new-theme skill keeps the facts; BRAND.md at the root works too. */
-const PRIMARY_ONLY = ['shared/theme.css', 'shared/project.css', 'brand/BRAND.md', 'BRAND.md'];
+const PRIMARY_ONLY = ['shared/theme.css', 'shared/project.css', 'shared/project.js', 'brand/BRAND.md', 'BRAND.md'];
 
 /* ---------------------------------------------------------------- config */
 
@@ -156,7 +163,7 @@ function fetchDesign(root, d, { fetch = true } = {}) {
 let runtimeFiles = null;
 function isRuntime(rel) {
   if (!runtimeFiles) runtimeFiles = new Set(walk(path.join(PKG, 'shared')).map(r => 'shared/' + r));
-  return runtimeFiles.has(rel) && !['shared/theme.css', 'shared/project.css', LOCAL_CSS].includes(rel);
+  return runtimeFiles.has(rel) && !['shared/theme.css', 'shared/project.css', 'shared/project.js', LOCAL_CSS, LOCAL_JS].includes(rel);
 }
 
 const clean = p => String(p).replace(/\\/g, '/').replace(/^\.?\/+|\/+$/g, '');
@@ -218,7 +225,7 @@ function sync(root, config, { dry = false, force = false, fetch = true, quiet = 
     }
   }
 
-  const stubs = new Map(['shared/theme.css', 'shared/project.css'].map(r => [r, hashFile(path.join(PKG, r))]));
+  const stubs = new Map(['shared/theme.css', 'shared/project.css', 'shared/project.js'].map(r => [r, hashFile(path.join(PKG, r))]));
   const next = {};
   for (const { d, ex } of got) {
     for (const [rel, abs] of ex.files) {
@@ -238,7 +245,7 @@ function sync(root, config, { dry = false, force = false, fetch = true, quiet = 
       }
       const untouched = prev === have;
       const sentBack = contributed[rel] === have;       // contributed, not changed since: the design's copy wins
-      const stub = !prev && stubs.get(rel) === have;     // init's starter theme.css / project.css
+      const stub = !prev && stubs.get(rel) === have;     // init's starter theme.css / project.css / project.js
       if (untouched || sentBack || stub || force) {
         if (!dry) copy(abs, dest);
         report.updated.push(rel + (untouched || stub ? '' : sentBack ? '  (contributed; the design\'s copy now)' : '  (your edit replaced: --force)'));
@@ -256,15 +263,16 @@ function sync(root, config, { dry = false, force = false, fetch = true, quiet = 
     const dest = path.join(root, rel);
     if (fs.existsSync(dest) && hashFile(dest) === e.hash) { if (!dry) fs.rmSync(dest); report.removed.push(rel); }
   }
-  // local.css, once its rules are in the design's project.css, starts over.
+  // local.css / local.js, once their body is in the design's project.css / project.js, start over.
   const primary = got[0];
-  if (contributed[LOCAL_CSS] && fs.existsSync(path.join(root, LOCAL_CSS))) {
-    const body = cssBody(fs.readFileSync(path.join(root, LOCAL_CSS), 'utf8'));
-    const theirs = primary.ex.files.get('shared/project.css');
+  for (const L of LOCALS) {
+    if (!contributed[L.rel] || !fs.existsSync(path.join(root, L.rel))) continue;
+    const body = cssBody(fs.readFileSync(path.join(root, L.rel), 'utf8'));
+    const theirs = primary.ex.files.get(L.into);
     const merged = theirs && body && norm(fs.readFileSync(theirs, 'utf8')).includes(norm(body));
-    if (merged && hashFile(path.join(root, LOCAL_CSS)) === contributed[LOCAL_CSS]) {
-      if (!dry) copy(path.join(PKG, LOCAL_CSS), path.join(root, LOCAL_CSS));
-      report.returned.push(LOCAL_CSS); delete contributed[LOCAL_CSS];
+    if (merged && hashFile(path.join(root, L.rel)) === contributed[L.rel]) {
+      if (!dry) copy(path.join(PKG, L.rel), path.join(root, L.rel));
+      report.returned.push(L.rel); delete contributed[L.rel];
     }
   }
   report.designs = got.map(({ d, f }) => ({ git: d.git, ref: f.ref, kind: f.kind, commit: f.commit, ...(d.path ? { path: d.path } : {}) }));
@@ -280,13 +288,13 @@ function sync(root, config, { dry = false, force = false, fetch = true, quiet = 
 /* ---------------------------------------------------------------- extensions */
 
 const norm = s => s.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '').trim();
-/* A stylesheet's rules, without its leading comment block (local.css starts with one). */
+/* A stylesheet's rules (or a script's code), without its leading comment block (local.css and local.js start with one). */
 function cssBody(css) {
   return norm(css.replace(/\r\n/g, '\n').replace(/^\s*\/\*[\s\S]*?\*\/\s*/, ''));
 }
 
 /* What this repo adds to or changes in its designs, for `check` and `contribute`:
-   [{ rel, kind: 'new'|'edited'|'css', design: index }]. */
+   [{ rel, kind: 'new'|'edited'|'css'|'js', design: index }]. */
 function extensions(root, config) {
   const m = readManifest(root);
   if (!m) return [];
@@ -317,8 +325,10 @@ function extensions(root, config) {
       out.push({ rel, kind: 'new', design });
     }
   }
-  const lc = path.join(root, LOCAL_CSS);
-  if (designs.length && fs.existsSync(lc) && cssBody(fs.readFileSync(lc, 'utf8'))) out.push({ rel: LOCAL_CSS, kind: 'css', design: 0 });
+  for (const L of LOCALS) {
+    const lc = path.join(root, L.rel);
+    if (designs.length && fs.existsSync(lc) && cssBody(fs.readFileSync(lc, 'utf8'))) out.push({ rel: L.rel, kind: L.kind, design: 0 });
+  }
   const contributed = m.contributed || {};
   return out.map(x => {
     const abs = path.join(root, x.rel);
@@ -349,15 +359,16 @@ function contribute(root, config, { dry = false, check = true, pr = true, messag
     const mine = ext.filter(x => x.design === d.index);
     if (!mine.length) continue;
     log(`\n${d.git}${d.primary ? '' : ' (themes and partials)'}:`);
-    for (const x of mine) log(`  ${x.kind === 'css' ? 'rules ' : x.kind === 'new' ? 'new   ' : 'edited'}  ${x.rel}${x.kind === 'css' ? ' → shared/project.css' : ''}`);
+    const local = x => LOCALS.find(L => L.kind === x.kind);
+    for (const x of mine) log(`  ${local(x) ? (x.kind === 'css' ? 'rules ' : 'code  ') : x.kind === 'new' ? 'new   ' : 'edited'}  ${x.rel}${local(x) ? ' → ' + local(x).into : ''}`);
     if (dry) { results.push({ design: d.git, files: mine.map(x => x.rel), dry: true }); continue; }
 
     // Into the design: the override folder as it is, or a branch in the checkout.
     const apply = dir => {
       for (const x of mine) {
-        if (x.kind === 'css') {
-          const pc = path.join(dir, 'shared/project.css');
-          const body = cssBody(fs.readFileSync(path.join(root, LOCAL_CSS), 'utf8'));
+        if (local(x)) {
+          const pc = path.join(dir, local(x).into);
+          const body = cssBody(fs.readFileSync(path.join(root, x.rel), 'utf8'));
           const have = fs.existsSync(pc) ? fs.readFileSync(pc, 'utf8').replace(/\r\n/g, '\n') : '';
           fs.mkdirSync(path.dirname(pc), { recursive: true });
           fs.writeFileSync(pc, have.replace(/\s*$/, '\n\n') + `/* ---- from ${project} ---- */\n` + body + '\n');
@@ -397,7 +408,7 @@ function contribute(root, config, { dry = false, check = true, pr = true, messag
       }
       git(dir, ['add', '-A']);
       const title = message || `Design additions from ${project}`;
-      const body = `From the decks repo "${project}" (decks design contribute):\n\n` + mine.map(x => `- ${x.kind === 'css' ? 'CSS rules from shared/local.css, added to shared/project.css' : `${x.kind}: ${x.rel}`}`).join('\n');
+      const body = `From the decks repo "${project}" (decks design contribute):\n\n` + mine.map(x => `- ${local(x) ? `${x.kind === 'css' ? 'CSS rules' : 'Code'} from ${x.rel}, added to ${local(x).into}` : `${x.kind}: ${x.rel}`}`).join('\n');
       git(dir, ['commit', '--quiet', '-m', title, '-m', body]);
 
       const access = tryGit(dir, ['push', '--dry-run', '--quiet', 'origin', `HEAD:refs/heads/${branch}`]) !== null;
@@ -459,6 +470,6 @@ function watchLocal(root, config, onSync) {
 }
 
 module.exports = {
-  MANIFEST, LOCAL_CSS, CHECKOUTS,
+  MANIFEST, LOCAL_CSS, LOCAL_JS, CHECKOUTS,
   modeOf, designsOf, readManifest, sync, extensions, contribute, watchLocal, cssBody, exportsOf,
 };
