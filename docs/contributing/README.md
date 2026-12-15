@@ -55,10 +55,34 @@ first lines). Using it: `shared/docs/DECKS.md`, *Reviewing a deck with Redline*.
   `decodeEntities`; otherwise the studio says why.
 - **Middleware order** in `handle()`: Host check → `/__redline/*` to
   `redline.api` → `/_live`, `/_studio/*` → static files, through
-  `redline.inject` only when `wantsOverlay()` says so: a GET for an `.html`
-  that loads `shared/scripts.js`, not `?print-pdf` / `?present`, not headless
-  Chrome (our tools screenshot and print through a running studio) unless the
-  URL has `?redline` (the tests).
+  `redline.inject` only when `wantsOverlay()` says so: a GET for an `.html`,
+  not `?print-pdf` / `?present`, not headless Chrome (our tools screenshot
+  and print through a running studio) unless the URL has `?redline` (the
+  tests), and only for the page kinds below.
+- **Page kinds** (`pageKind()` in `tools/lib/redline.js`, from the file's
+  text): `deck` (loads `shared/scripts.js`), `report` (links a
+  `*report*.css`), `page` (any other document with `<html>` and `<body>`),
+  `fragment` (neither: partials) and `off` (`<meta name="decks-redline"
+  content="off">`, which wins over everything). `deck`, `report` and `page`
+  get the overlay; a report or page only outside generated folders
+  (`screenshots/`, `.shots/`, `package/`, `.redline/`, `.decks/`,
+  `node_modules/`). `/_studio/decks` and the front page carry the kind, and
+  the switcher tags what is not a deck.
+- **A deck opens Redline itself** (the hook in `scripts.js`, no launcher).
+  **A report or page cannot**, so `servePage()` serves it with `PAGE_BOOT`
+  before its last `</body>` — in the response, never the file — which sets
+  `window.redlineConfig.launcher = true` (Redline's per-page override of the
+  studio's `launcher: false`) and binds E / C / K to Redline's text /
+  comment / sketch. Its key handler reads `composedPath()[0]`, because a
+  key typed in Redline's own textarea reaches `window` retargeted to
+  `<redline-root>` and would otherwise switch modes mid-comment. It also
+  carries live reload (`/_live`), which a deck gets from `scripts.js`: a
+  save of the page or a stylesheet it links reloads it.
+- **The extension is loaded on every page** — Redline's `extensions` are
+  one list for the whole server, not per page. `redline.ext.js` returns at
+  once without `window.Reveal`, so on a report Redline is alone; anything
+  added to the extension must keep that early return ahead of it, and its
+  modules must stay free of top-level work that assumes a deck.
 - **Keys** stay in `scripts.js`'s hook: E / C / K set Redline's mode; D, A
   and comma open it and set `window.umageRedlinePending`, which the
   extension picks up (`umageRedlineDeck.pending()`), also when it boots
@@ -270,6 +294,13 @@ Made while building it (Sep–Oct 2026). Reopen one only with the reason in hand
 Newest first. Lead with the symptom. The older ones about the classic
 editor (REVIEW.md anchors, `ownWrite`, the folder grant) are kept for the
 reasoning; that code is gone.
+
+- **Reports got no review tools in the studio.** The overlay went only on
+  pages that load `shared/scripts.js`, so a print report (plain HTML on its
+  own stylesheet) had no comment, sketch or text edit, though reports are
+  reviewed as much as decks. Now every full page gets Redline alone, with a
+  launcher and E / C / K (`PAGE_BOOT`); fragments, generated folders and
+  `<meta name="decks-redline" content="off">` do not. Test: `reports`.
 
 - **With the settings sheet open, Redline's bar ran underneath it.** The
   bar centres itself in the room left of Redline's own panel through

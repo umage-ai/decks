@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.2 — 2026-12-15
+
+- **Redline on reports, and on any other page of the project.** The studio
+  used to put its review overlay only on pages that load
+  `shared/scripts.js`, so a print report (`decks report`) or any other
+  plain HTML page had no comments, sketches or text edits. Every full HTML
+  page (with `<html>` and `<body>`) now gets Redline — alone, without the
+  deck tools (+ Slide, Settings, switcher, preview, fold flags stay on
+  decks). It opens from Redline's launcher button or with the deck's keys:
+  **E** text, **C** comment, **K** sketch. Notes go to `.redline/` keyed by
+  the page's path; text edits are written into that page's own file. Not
+  on fragments (slide partials), generated folders (`screenshots/`,
+  `package/`, …), `?print-pdf`, `?present` or headless Chrome, and a page
+  can opt out with `<meta name="decks-redline" content="off">`. The
+  studio's front page and the deck switcher label each page `report` or
+  `page`. Decks are served exactly as before.
+
 ## 0.3.1 — 2026-12-15
 
 - Tests: the offline handover test now waits for `window.decks.settled` before

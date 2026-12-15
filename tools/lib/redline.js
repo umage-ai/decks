@@ -12,11 +12,22 @@
    Neither (a broken install): the studio still serves and live-reloads,
    with no review tools, and says so in its first lines.
 
-   Not injected into: pages that do not load shared/scripts.js (the front
-   page, screenshot galleries), ?print-pdf and ?present, and headless
-   Chrome — the export, shoot and check tools use a running studio, and an
-   overlay in a PDF or a screenshot is a bug. `?redline` on the URL forces
-   it in headless Chrome (the tests use that).
+   WHICH PAGES (pageKind, wantsOverlay): every full HTML document in the
+   project. A DECK (it loads shared/scripts.js) gets Redline as it always
+   has, opened by the deck's own E / C / K and carrying the deck tools. Any
+   other page — a print REPORT (it links a report stylesheet), or any PAGE
+   with <html> and <body> — gets Redline alone: comment, text, sketch, its
+   launcher button, and E / C / K from PAGE_BOOT below. The deck extension
+   is loaded there too (Redline lists it for every page) and steps aside
+   at once: no Reveal, no deck tools.
+
+   Not injected into: fragments (no <html> or <body>: the slide partials),
+   pages that opt out with <meta name="decks-redline" content="off">,
+   generated or copied output (screenshots/, .shots/, package/, .redline/,
+   .decks/, node_modules/), ?print-pdf and ?present, and headless Chrome —
+   the export, shoot and check tools use a running studio, and an overlay in
+   a PDF or a screenshot is a bug. `?redline` on the URL forces it in
+   headless Chrome (the tests use that).
    ============================================================ */
 
 const fs = require('fs');
@@ -64,6 +75,7 @@ const AGENT_PACKAGE = '@umage.ai/redline-agent';
 const AGENT_INSTRUCTIONS = [
   'You were started from the agent toolbar in the decks studio, which is running and showing the deck to the person who started you: live reload puts every save on their screen.',
   'The Redline notes you are handed are in .redline/ (one markdown file per slide, screenshots in .redline/assets/). Work them the way the apply-review skill says.',
+  'A note whose page is a report or another HTML page that is not a deck (no #slide in its page key) is about that file: change the page itself, keeping its own stylesheet and structure.',
   'Read shared/docs/DECKS.md before changing a deck, and shared/docs/slides/<partial>.md before adding or reshaping a slide. Never edit shared/: `decks update` owns it.',
   'After a change, run `npx decks check --visual` and fix any slide it reports past the fold.',
   'Do not commit, push or publish.',
@@ -160,13 +172,93 @@ function clearDraft(src, line, tag) {
   return src;
 }
 
-/* Should this page get the overlay? abs: the file about to be served. */
+/* What a project HTML file is, from its text: 'deck' (loads
+   shared/scripts.js: a presentation or a paged document), 'report' (a
+   print report: links a stylesheet named *report*.css), 'page' (any other
+   full document), 'fragment' (no <html> or <body>: a partial) or 'off'
+   (<meta name="decks-redline" content="off">). The studio's lists label
+   pages by it; the overlay goes on deck, report and page. */
+const OPT_OUT = /<meta\s[^>]*name\s*=\s*["']?decks-redline["']?[^>]*content\s*=\s*["']?off\b|<meta\s[^>]*content\s*=\s*["']?off["']?[^>]*name\s*=\s*["']?decks-redline\b/i;
+function pageKind(text) {
+  text = String(text || '');
+  // Comments out of the way: a commented-out <html> or <meta> does not count.
+  const live = text.replace(/<!--[\s\S]*?-->/g, '');
+  if (OPT_OUT.test(live)) return 'off';
+  if (/shared\/scripts\.js/.test(text)) return 'deck';
+  if (!/<html[\s>]/i.test(live) || !/<body[\s>]/i.test(live)) return 'fragment';
+  if (/<link\b[^>]*\bhref\s*=\s*["']?[^"'\s>]*report[^"'\s>\/]*\.css/i.test(live)) return 'report';
+  return 'page';
+}
+
+/* Folders whose HTML is generated or copied, never a page to review. */
+const NOT_REVIEWED = /(^|\/)(screenshots|\.shots|package|node_modules|\.redline|\.decks|\.git)\//;
+
+/* Should this page get the overlay? abs: the file about to be served.
+   The page's kind when it should ('deck', 'report', 'page'), else false. */
 function wantsOverlay(req, u, abs) {
   if (req.method !== 'GET' || !/\.html?$/i.test(abs)) return false;
   const q = u.searchParams;
   if (q.has('print-pdf') || q.has('present')) return false;
   if (/HeadlessChrome/.test(String(req.headers['user-agent'] || '')) && !q.has('redline')) return false;
-  try { return /shared\/scripts\.js/.test(fs.readFileSync(abs, 'utf8')); } catch (e) { return false; }
+  let kind;
+  try { kind = pageKind(fs.readFileSync(abs, 'utf8')); } catch (e) { return false; }
+  if (kind === 'deck') return kind;   // as before: a deck is reviewed wherever it is served from
+  if (kind !== 'report' && kind !== 'page') return false;
+  const rel = path.relative(REPO, abs).replace(/\\/g, '/');
+  if (rel.startsWith('..') || NOT_REVIEWED.test(rel)) return false;
+  return kind;
+}
+
+/* What a report or a page gets before Redline's own script tag (the
+   studio adds it to the response, never to the file). A deck opens Redline
+   with its own keys (shared/scripts.js) and has no launcher; a page has
+   neither, so: Redline's launcher button, and E / C / K open it in text,
+   comment or sketch mode — the deck's keys, so a reviewer moves between a
+   deck and a report without relearning. C and K only while Redline is
+   closed (open, they are its own and it takes them first); E either way,
+   as in a deck (Redline's own text key is T). Never while typing — in the
+   page or in Redline's shadow root (composedPath) — or with a modifier.
+   And live reload, which a deck has from shared/scripts.js: a save of this
+   page (an applied edit, an agent's change) or of a stylesheet it links
+   reloads it, and Redline reopens as it was. */
+const PAGE_BOOT = `<script data-decks-page>/* decks studio: Redline on a page that is not a deck (tools/lib/redline.js) */
+window.redlineConfig = Object.assign({ launcher: true }, window.redlineConfig);
+(function () {
+  var api = null;
+  (window.redlineExtensions = window.redlineExtensions || []).push(function (a) { api = a; });
+  var MODES = { e: 'text', c: 'comment', k: 'sketch' };
+  addEventListener('keydown', function (e) {
+    var mode = MODES[String(e.key || '').toLowerCase()];
+    if (!mode || !api || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    var t = (e.composedPath && e.composedPath()[0]) || e.target;
+    if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName || ''))) return;
+    if (mode !== 'text' && api.isOpen && api.isOpen()) return;
+    e.preventDefault();
+    api.setMode(mode);
+  });
+  // Live reload, as a deck has from shared/scripts.js: this page or a stylesheet it links.
+  if (typeof EventSource === 'undefined') return;
+  var names = function (rel) {
+    var here = decodeURIComponent(location.pathname);
+    if (/\\/$/.test(here)) here += 'index.html';
+    if (here === '/' + rel) return true;
+    return /\\.css$/.test(rel) && [].some.call(document.querySelectorAll('link[rel~="stylesheet"][href]'), function (l) {
+      try { var u = new URL(l.href); return u.origin === location.origin && decodeURIComponent(u.pathname) === '/' + rel; } catch (err) { return false; }
+    });
+  };
+  new EventSource('/_live').onmessage = function (ev) {
+    var rel = null;
+    try { rel = JSON.parse(ev.data).path; } catch (err) { return; }
+    if (rel && names(rel)) location.reload();
+  };
+})();
+</script>
+`;
+
+/* The page's HTML with PAGE_BOOT before its last </body>. */
+function withPageBoot(html) {
+  const i = html.lastIndexOf('</body>');
+  return i >= 0 ? html.slice(0, i) + PAGE_BOOT + html.slice(i) : html + PAGE_BOOT;
 }
 
 /* Load Redline and build its middleware, or return null (and why). */
@@ -219,4 +311,4 @@ async function loadRedline({ dev = false, log = () => {} } = {}) {
     agent: ag.agent ? { label: ag.label, dir: ag.dir } : null, agentWhy: ag.why }, why: null };
 }
 
-module.exports = { loadRedline, findRedline, findAgent, agentOption, wantsOverlay, clearDraft, AGENT_INSTRUCTIONS, AGENT_COMMANDS };
+module.exports = { loadRedline, findRedline, findAgent, agentOption, wantsOverlay, pageKind, withPageBoot, PAGE_BOOT, clearDraft, AGENT_INSTRUCTIONS, AGENT_COMMANDS };

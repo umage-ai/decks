@@ -75,7 +75,7 @@ decks shoot <deck>         # screenshots, both surfaces
 decks present <deck>       # a clean window for Teams / Zoom / Meet
 decks check [--visual]     # everything that fails silently
 decks library              # every partial as a browsable deck
-decks report <file>        # a print report (HTML) to an A4 PDF
+decks report <file>        # a print report (HTML) to an A4 PDF; reviewed in the studio like a deck
 ```
 
 Chrome or Edge must be installed for `pdf`, `package`, `shoot`, `present`
@@ -824,11 +824,45 @@ The keys work from either toolbar.
   no review tools — only the studio adds them.
 - **Never in a PDF, a screenshot or a talk**: the studio does not add
   Redline to `?print-pdf`, `?present`, headless Chrome (`decks shoot`,
-  `decks pdf`, `decks check --visual`), the front page or galleries, and
-  `decks package` copies none of it.
+  `decks pdf`, `decks check --visual`, `decks report`), the front page or
+  galleries, and `decks package` copies none of it.
 - **Agents** can also reach the notes as MCP tools:
   `npx @umage.ai/redline mcp` (`list_notes`, `get_note`, `update_note`),
   through the running studio.
+
+#### Reviewing a report, or any other page
+
+Reports are reviewed as much as decks, so the studio puts Redline on
+**every full HTML page of the project** it serves — a print report
+(`decks report` prints it), a one-off page, a template — not only on decks.
+There it is Redline alone: no **Deck** toolbar, + Slide, Settings,
+switcher, preview or fold flag, which only mean something on a deck.
+
+- **Opening it**: Redline's launcher button, bottom right (a deck has none:
+  its keys open it), or the deck's keys — **E** text, **C** comment,
+  **K** sketch — or **Alt+Shift+R**. Once it is open, Redline's own keys
+  apply (C, T, S/K, N, Esc).
+- **Comments and sketches** go to `.redline/` like a deck's, one file per
+  page, keyed by the page's path (`/print-templates/status/2026-12.html`);
+  *Apply notes* and the `apply-review` skill work them on that file.
+- **Text edits** go straight into the page's own HTML file when the text is
+  static there and unique (entities kept as the file spells them), and the
+  page reloads with the change; otherwise Redline says why and keeps a note.
+- **The lists label it**: the studio's front page and the deck switcher (D)
+  tag a page `report` (it links a stylesheet named `*report*.css`) or
+  `page`; a fragment (`fragment · no review`) and an opted-out page
+  (`review off`) are listed but get no overlay.
+- **Not on**: fragments without `<html>` and `<body>` (slide partials,
+  components), anything under `screenshots/`, `.shots/`, `package/`,
+  `.redline/`, `.decks/` or `node_modules/`, and the same print, present
+  and headless cases as a deck.
+- **Opting a page out**: `<meta name="decks-redline" content="off">` in its
+  `<head>` — for a page with keys of its own, or one nobody should annotate.
+  It works on a deck too.
+
+What the studio adds to a report is in the response only (Redline's script
+tag and a few lines that open it); the file on disk is never touched except
+by an edit you apply.
 
 **Skipping** is Reveal's own `data-visibility="hidden"`: Reveal deletes such
 a slide before `scripts.js` runs, so the alignment steps over it in the
@@ -896,7 +930,7 @@ adds what a plain static server cannot:
   `index.html` and the page reloads on its slide,
   save a stylesheet and it swaps in place;
 - **Redline** (see *Reviewing a deck with Redline*): its overlay on every
-  deck, its API on `/__redline/*`, notes in `.redline/`;
+  deck, report and page, its API on `/__redline/*`, notes in `.redline/`;
 - **file access for the deck tools** (`/_studio/fs`, `/_studio/decks`) —
   Settings, + Slide and the switcher;
 - **the Node tools, as buttons** (`/_studio/run`) — PDF, speaker's copy,

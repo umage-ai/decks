@@ -15,7 +15,9 @@
      REDLINE_DIR), decks get Redline's review overlay — E / C / K open it —
      with our deck tools as its extension (shared/redline.ext.js and
      shared/redline/: + Slide, Settings, deck switcher, preview), notes in
-     .redline/ and text edits written straight into index.html.
+     .redline/ and text edits written straight into index.html. Reports
+     and other plain pages of the project get Redline alone (comment, text,
+     sketch, its launcher; E / C / K), edits written into that page's file.
      tools/lib/redline.js has the rules. No checkout: decks are served and
      live-reload, but there are no review tools.
    · THE DECK TOOLS SAVE THROUGH IT. Settings and + Slide read and write
@@ -47,7 +49,7 @@ const fs = require('fs');
 const net = require('net');
 const path = require('path');
 const { spawn, exec } = require('child_process');
-const { loadRedline, wantsOverlay } = require('./lib/redline');
+const { loadRedline, wantsOverlay, pageKind, withPageBoot } = require('./lib/redline');
 
 const PROJECT = require('./lib/project').load();
 const REPO = PROJECT.root;
@@ -215,7 +217,8 @@ function deckList() {
       else if (/\.html?$/i.test(e.name) && !hidden(r)) {
         const text = fs.readFileSync(path.join(REPO, r), 'utf8');
         const t = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(text);
-        out.push({ rel: r, title: t ? t[1].replace(/\s+/g, ' ').replace(/^umage\.ai\s*[|·—–-]\s*/i, '').trim() : '', mtime: fs.statSync(path.join(REPO, r)).mtimeMs });
+        out.push({ rel: r, title: t ? t[1].replace(/\s+/g, ' ').replace(/^umage\.ai\s*[|·—–-]\s*/i, '').trim() : '', mtime: fs.statSync(path.join(REPO, r)).mtimeMs,
+          kind: pageKind(text) });
       }
     }
   })('', 0);
@@ -235,12 +238,14 @@ function partialList() {
   }
   return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
+/* How the lists label a page that is not a deck (pageKind in lib/redline.js). */
+const KIND_TAG = { report: 'report', page: 'page', fragment: 'fragment · no review', off: 'review off' };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function frontPage() {
   const rows = deckList().map(d => {
     const href = '/' + d.rel.replace(/(^|\/)index\.html$/, '$1');
     const name = /(^|\/)index\.html$/.test(d.rel) ? d.rel.replace(/\/?index\.html$/, '').split('/').pop() : d.rel.split('/').pop();
-    return `<a href="${esc(href)}"><small>${esc(d.rel)}</small><b>${esc(name || 'repo root')}</b><span>${esc(d.title)}</span></a>`;
+    return `<a href="${esc(href)}"><small>${esc(d.rel)}</small><b>${esc(name || 'repo root')}${KIND_TAG[d.kind] ? ` <i>${KIND_TAG[d.kind]}</i>` : ''}</b><span>${esc(d.title)}</span></a>`;
   }).join('');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>decks studio</title><style>
@@ -248,10 +253,10 @@ function frontPage() {
 main{max-width:760px;margin:0 auto;padding:48px 16px}h1{font-weight:600;color:#fff;margin:0 0 4px}p{color:rgba(255,255,255,.6);margin:0 0 28px}
 kbd{border:1px solid currentColor;border-radius:3px;padding:0 4px;font-size:12px}
 a{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:10px 12px;border-radius:8px;color:inherit;text-decoration:none}
-a:hover{background:#111}small{grid-column:1/-1;color:rgba(255,255,255,.5);font-size:12px}b{color:#fff;font-weight:600}span{color:rgba(255,255,255,.55);font-size:13px}
+a:hover{background:#111}small{grid-column:1/-1;color:rgba(255,255,255,.5);font-size:12px}b{color:#fff;font-weight:600}b i{font:400 11px/1 system-ui,sans-serif;font-style:normal;color:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.25);border-radius:9px;padding:1px 6px;margin-left:6px;vertical-align:2px}span{color:rgba(255,255,255,.55);font-size:13px}
 </style></head><body><main><h1>decks studio</h1>
 <p>Live reload is on. ${redline
-  ? 'In a deck: <kbd>E</kbd> edit text · <kbd>C</kbd> comment · <kbd>K</kbd> sketch · <kbd>A</kbd> add slide · <kbd>,</kbd> settings · <kbd>D</kbd> switch deck · <kbd>N</kbd> notes (Redline, <kbd>Alt+Shift+R</kbd>). Hide a page from this list with <i>hide</i> in the deck switcher (D).'
+  ? 'In a deck: <kbd>E</kbd> edit text · <kbd>C</kbd> comment · <kbd>K</kbd> sketch · <kbd>A</kbd> add slide · <kbd>,</kbd> settings · <kbd>D</kbd> switch deck · <kbd>N</kbd> notes (Redline, <kbd>Alt+Shift+R</kbd>). On a report or another page: <kbd>E</kbd> / <kbd>C</kbd> / <kbd>K</kbd> or Redline’s button, bottom right. Hide a page from this list with <i>hide</i> in the deck switcher (D).'
   : 'No review tools: Redline was not found (see the terminal).'}</p>
 ${rows}</main></body></html>`;
 }
@@ -290,6 +295,18 @@ function serveFile(req, res, abs) {
   });
 }
 
+/* A report or other page, with what opens Redline on it (withPageBoot). Read
+   whole: an HTML page is small, and Redline's injector buffers it anyway. */
+function servePage(res, abs) {
+  fs.readFile(abs, 'utf8', (err, html) => {
+    if (err) return send(res, 404, 'Not Found');
+    const body = Buffer.from(withPageBoot(html), 'utf8');
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(abs).toLowerCase()] || 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store', 'Content-Length': body.length });
+    res.end(body);
+  });
+}
+
 async function handle(req, res) {
   const host = String(req.headers.host || '');
   if (!/^(localhost|127\.0\.0\.1|\[::1\]):\d+$/.test(host)) return send(res, 403, 'The studio only answers on localhost.');
@@ -319,7 +336,7 @@ async function handle(req, res) {
     const route = p.slice('/_studio/'.length);
     if (route === 'hello') return json(res, 200, { studio: 1, root: path.basename(REPO), path: REPO, port, dev: DEV, redline: !!redline, tasks: Object.keys(TASKS).filter(t => DEV || !TASKS[t].dev) });
     // The deck switcher in shared/redline.ext.js: what the front page lists.
-    if (route === 'decks') return json(res, 200, deckList().map(d => ({ rel: d.rel, title: d.title, mtime: Math.round(d.mtime) })));
+    if (route === 'decks') return json(res, 200, deckList().map(d => ({ rel: d.rel, title: d.title, mtime: Math.round(d.mtime), kind: d.kind })));
     // + Slide: every partial in the project's partial folders (decks.json), a project's own beating the runtime's of the same name.
     if (route === 'partials') return json(res, 200, partialList());
     if (route === 'log' && req.method === 'POST') {
@@ -345,7 +362,10 @@ async function handle(req, res) {
       abs = path.join(abs, 'index.html');
     }
   } catch (e) { /* 404 below */ }
-  if (redline && wantsOverlay(req, u, abs)) return redline.inject(req, res, () => serveFile(req, res, abs));
+  const kind = redline && wantsOverlay(req, u, abs);
+  // A deck opens Redline itself (shared/scripts.js); a report or a page gets PAGE_BOOT for that.
+  if (kind === 'deck') return redline.inject(req, res, () => serveFile(req, res, abs));
+  if (kind) return redline.inject(req, res, () => servePage(res, abs));
   serveFile(req, res, abs);
 }
 
