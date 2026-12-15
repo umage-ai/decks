@@ -211,5 +211,5 @@ function deckMetrics(client, width = 1280, height = 720) {
 
 module.exports = {
   findChrome, sleep, cdp, withChrome, evaluate, waitFor, deckMetrics,
-  READY_LIVE, READY_PRINT, READY_STYLES,
+  READY_LIVE, READY_PRINT, READY_STYLES, PROJECT_SETTLED,
 };

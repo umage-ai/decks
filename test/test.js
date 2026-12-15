@@ -39,7 +39,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn, execFileSync } = require('child_process');
-const { withChrome, evaluate, waitFor, sleep } = require('../tools/lib/chrome');
+const { withChrome, evaluate, waitFor, sleep, PROJECT_SETTLED } = require('../tools/lib/chrome');
 const { serveStatic } = require('../tools/lib/static');
 const { findRedline } = require('../tools/lib/redline');
 
@@ -148,9 +148,13 @@ async function renderOffline(file, k) {
   try {
     await withChrome(own.origin + '/', async c => {
       const urls = new Map();
-      c.on('Network.requestWillBeSent', p => { urls.set(p.requestId, p.request.url); if (!/^(file|data|blob|about|chrome-extension):/.test(p.request.url)) res.remote.push(p.request.url); });
-      c.on('Network.loadingFailed', p => { if (!p.canceled) res.failed.push(`${p.errorText} ${urls.get(p.requestId) || p.requestId}`); });
-      c.on('Network.responseReceived', p => { if (p.response.status >= 400) res.failed.push(`${p.response.status} ${p.response.url}`); });
+      // Only the deck's own files count. The blank page Chrome is attached through is
+      // served by `own`, and Chrome asks it for /favicon.ico whenever it likes — on
+      // Linux often late enough to land in this listener, a 404 that is not the deck's.
+      const ours = u => !String(u || '').startsWith(own.origin);
+      c.on('Network.requestWillBeSent', p => { urls.set(p.requestId, p.request.url); if (ours(p.request.url) && !/^(file|data|blob|about|chrome-extension):/.test(p.request.url)) res.remote.push(p.request.url); });
+      c.on('Network.loadingFailed', p => { if (!p.canceled && ours(urls.get(p.requestId))) res.failed.push(`${p.errorText} ${urls.get(p.requestId) || p.requestId}`); });
+      c.on('Network.responseReceived', p => { if (p.response.status >= 400 && ours(p.response.url)) res.failed.push(`${p.response.status} ${p.response.url}`); });
       c.on('Runtime.exceptionThrown', p => res.errors.push((p.exceptionDetails.exception && p.exceptionDetails.exception.description) || p.exceptionDetails.text));
       c.on('Runtime.consoleAPICalled', p => { if (p.type === 'error') res.errors.push(p.args.map(a => a.value || a.description).join(' ')); });
       c.on('Log.entryAdded', p => { if (p.entry.level === 'error' && !String(p.entry.url || '').startsWith(own.origin)) res.errors.push(`${p.entry.text} ${p.entry.url || ''}`); });
@@ -161,6 +165,10 @@ async function renderOffline(file, k) {
       await c.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
       await c.send('Page.navigate', { url: require('url').pathToFileURL(file).href });
       res.ready = await waitFor(c, `location.protocol === 'file:' && typeof Reveal !== 'undefined' && Reveal.isReady() && Reveal.getTotalSlides() >= ${k.slides}`, { tries: 100 });
+      // shared/project.js and local.js load after Reveal is ready, so they may not have run yet:
+      // wait for them the way the tools do (decks pdf / shoot / check). Without this the check
+      // raced them, and lost on a slow machine (Linux CI, the first, cold deck).
+      await waitFor(c, PROJECT_SETTLED, { tries: 100 });
       res.state = await evaluate(c, `(async () => {
         await document.fonts.ready;
         await Promise.all([...document.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
