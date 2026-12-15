@@ -68,7 +68,7 @@ decks design [contribute]  # a decks repo: its design, its changes to it; send t
 decks new <folder>         # a deck from the project's template
 decks studio [deck]        # live reload, Redline review, + Slide, Settings
 decks pdf <deck> [--notes] # the hand-over PDF / the speaker's copy
-decks package <deck>       # one offline folder for the room, plus its PDF
+decks package <deck>       # one offline folder for the room, plus its PDF (--zip: and a .zip to upload)
 decks shoot <deck>         # screenshots, both surfaces
 decks present <deck>       # a clean window for Teams / Zoom / Meet
 decks check [--visual]     # everything that fails silently
@@ -729,7 +729,7 @@ The keys work from either toolbar.
 | **K** (or S) | sketch over the slide: boxes, arrows, pen, labels; Enter saves |
 | **+** | **+ Slide**: a layout from the library, after this slide (see below) |
 | **,** | **Settings**: everything a deck and this slide can be told (see below) |
-| **N** | the notes panel, with a **Deck** section: PDF, speaker's copy, package, screenshots, present online |
+| **N** | the notes panel, with a **Deck** section: PDF, speaker's copy, package, zip (the package plus `package.zip` to upload), screenshots, present online |
 | **P** | **▶ present**: the presenting window, as Settings → *Present online* last set it (full screen here when the studio cannot open one) |
 | **G** | the slide button: click it to jump to a slide. On Redline's bar, only while they apply, `↧ 46px` (past the fold) and `2 drafts` (click: rewrite them) |
 | **D** | switch deck (search, open-note counts, *hide*) |
@@ -965,6 +965,11 @@ the fonts, the hand-out PDF and a README for whoever receives it.
 `--no-pdf` skips the PDF (and the server); `--out <dir>` writes
 elsewhere.
 
+`--zip` also writes `<deck>/package.zip` (gitignored, like the folder):
+the folder's contents with `index.html` at the zip's root, which is what
+a host that takes an uploaded site expects. It is rebuilt with the
+folder; packaging without `--zip` removes an old one.
+
 **A PowerPoint fallback**, for a venue that cannot be trusted to run a
 browser, is built from the PDF's own pages rather than rebuilt as
 native slides — one full-bleed 1920×1080 picture per slide, every
@@ -1016,7 +1021,8 @@ to whatever tool `decks.json` names. decks knows no host:
 
 Placeholders: `{package}` (absolute path of the package folder), `{deck}`
 (the deck folder), `{name}` (its name), `{title}` (the deck's `<title>`),
-`{pdf}` (the PDF's path, empty without one). Each is filled into **one
+`{pdf}` (the PDF's path, empty without one), `{zip}` (the path of
+`<deck>/package.zip`: naming it makes the zip). Each is filled into **one
 argument**, whatever it holds; the command is split into words (single and
 double quotes group them) and run **without a shell**, so a title cannot
 become a command. It runs in the project folder, where `decks.json` is, so
@@ -1029,6 +1035,12 @@ decks publish talks/quarterly-review --dry-run   # print the arguments, run noth
 decks publish talks/quarterly-review -- --draft  # extra arguments, appended
 decks publish talks/quarterly-review --skip-package   # reuse the package as it is
 decks publish talks/quarterly-review --no-pdf
+```
+
+A host that takes an upload rather than a folder gets the zip:
+
+```json
+{ "publish": "curl -fsS -F file=@{zip} https://deploy.example.com/api/sites/{name}" }
 ```
 
 **The package is rebuilt every time**, so nothing a publisher writes may

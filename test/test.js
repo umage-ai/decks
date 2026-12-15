@@ -124,6 +124,65 @@ function fixtureHtml(title, depth = 1) {
     .replace(/(["(])\.\.\/shared\//g, `$1${'../'.repeat(depth)}shared/`);
 }
 
+/* The entries of a zip (as tools/lib/zip.js writes it), read back without it: { name, crc, data }. */
+function readZip(file) {
+  const z = fs.readFileSync(file), entries = [];
+  const endAt = z.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  let at = z.readUInt32LE(endAt + 16);
+  for (let i = 0; i < z.readUInt16LE(endAt + 10); i++) {
+    const nameLen = z.readUInt16LE(at + 28), name = z.toString('utf8', at + 46, at + 46 + nameLen);
+    const method = z.readUInt16LE(at + 10), crc = z.readUInt32LE(at + 16), csize = z.readUInt32LE(at + 20), off = z.readUInt32LE(at + 42);
+    const start = off + 30 + z.readUInt16LE(off + 26) + z.readUInt16LE(off + 28);
+    const raw = z.subarray(start, start + csize);
+    entries.push({ name, crc, data: method === 8 ? require('zlib').inflateRawSync(raw) : raw });
+    at += 46 + nameLen + z.readUInt16LE(at + 30) + z.readUInt16LE(at + 32);
+  }
+  return entries;
+}
+
+/* Opens a file:// deck in its own Chrome with the network off: what failed to load, what went
+   to the network, script errors, and the state of fonts, images and the styles asked about. */
+async function renderOffline(file, k) {
+  const own = await serveStatic(os.tmpdir());   // withChrome wants an http page to attach to
+  const res = { failed: [], remote: [], errors: [], ready: false, state: null };
+  try {
+    await withChrome(own.origin + '/', async c => {
+      const urls = new Map();
+      c.on('Network.requestWillBeSent', p => { urls.set(p.requestId, p.request.url); if (!/^(file|data|blob|about|chrome-extension):/.test(p.request.url)) res.remote.push(p.request.url); });
+      c.on('Network.loadingFailed', p => { if (!p.canceled) res.failed.push(`${p.errorText} ${urls.get(p.requestId) || p.requestId}`); });
+      c.on('Network.responseReceived', p => { if (p.response.status >= 400) res.failed.push(`${p.response.status} ${p.response.url}`); });
+      c.on('Runtime.exceptionThrown', p => res.errors.push((p.exceptionDetails.exception && p.exceptionDetails.exception.description) || p.exceptionDetails.text));
+      c.on('Runtime.consoleAPICalled', p => { if (p.type === 'error') res.errors.push(p.args.map(a => a.value || a.description).join(' ')); });
+      c.on('Log.entryAdded', p => { if (p.entry.level === 'error' && !String(p.entry.url || '').startsWith(own.origin)) res.errors.push(`${p.entry.text} ${p.entry.url || ''}`); });
+      await c.send('Network.enable');
+      await c.send('Runtime.enable');
+      await c.send('Log.enable');
+      await c.send('Page.enable');
+      await c.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+      await c.send('Page.navigate', { url: require('url').pathToFileURL(file).href });
+      res.ready = await waitFor(c, `location.protocol === 'file:' && typeof Reveal !== 'undefined' && Reveal.isReady() && Reveal.getTotalSlides() >= ${k.slides}`, { tries: 100 });
+      res.state = await evaluate(c, `(async () => {
+        await document.fonts.ready;
+        await Promise.all([...document.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+        const styles = {};
+        for (const [sel, prop] of ${JSON.stringify(k.styles.map(([s, p]) => [s, p]))}) { const el = document.querySelector(sel); styles[sel] = el ? getComputedStyle(el).getPropertyValue(prop).trim() : 'missing'; }
+        const body = getComputedStyle(document.body), h = getComputedStyle(document.querySelector('.reveal'));
+        return {
+          url: location.href, slides: Reveal.getTotalSlides(),
+          fonts: [...document.fonts].filter(f => f.status === 'loaded').length,
+          badFonts: [...document.fonts].filter(f => f.status === 'error').map(f => f.family),
+          badImgs: [...document.images].filter(i => !i.naturalWidth).map(i => i.getAttribute('src')),
+          styles,
+          // Unstyled, reveal's own body is white Times; styles.css sets the deck's face and surface.
+          styled: !/Times/i.test(h.fontFamily) && getComputedStyle(document.documentElement).getPropertyValue('--default-theme').trim() !== '',
+          mark: getComputedStyle(document.documentElement).getPropertyValue('--acme-mark').trim(),
+        };
+      })()`);
+    }, { width: 1280, height: 720 });
+  } finally { await own.close(); }
+  return res;
+}
+
 // ---------------------------------------------------------------- harness
 const results = [];
 let current = null;
@@ -323,6 +382,96 @@ function groups(env) {
       }
     },
 
+    // Every mode, end to end: publish hands over package.zip, unpacked somewhere else it opens
+    // from disk with the network off, and the right CSS and JS made it (the design's, the repo's own).
+    async handover() {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'decks-handover-'));
+      const elsewhere = path.join(root, 'handed over æ');   // a space and a non-ASCII letter on the way
+      const env = { ...process.env, DECKS_DESIGN: '', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' };
+      const run = (args, cwd) => { const r = require('child_process').spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', env }); return { code: r.status, out: (r.stdout || '') + (r.stderr || '') }; };
+      const git = (args, cwd) => execFileSync('git', args, { cwd, env, stdio: 'pipe' });
+      const edit = (f, fn) => fs.writeFileSync(f, fn(fs.readFileSync(f, 'utf8')));
+      const addSlides = (deck, html) => edit(path.join(deck, 'index.html'), s => s.replace('<!-- SLIDES:END -->', html + '\n    <!-- SLIDES:END -->'));
+      const q = s => '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+      // The publish command copies the zip it is handed to where "the host" is.
+      const publishTo = (proj, dest) => edit(path.join(proj, 'decks.json'), s => JSON.stringify({ ...JSON.parse(s),
+        publish: `${q(process.execPath)} -e "require('fs').copyFileSync(process.argv[1], process.argv[2])" {zip} ${q(dest)}` }, null, 2));
+      const cases = [];
+      try {
+        // hybrid: design and decks in one repo; the repo's own slide CSS in project.css, an image of the deck's own.
+        const hy = path.join(root, 'hybrid');
+        run(['init', hy, '--no-redline'], root);
+        run(['new', 'talks/h1', '--title', 'Hybrid'], hy);
+        fs.mkdirSync(path.join(hy, 'talks/h1/assets'), { recursive: true });
+        fs.copyFileSync(path.join(hy, 'shared/placeholders/screenshot.png'), path.join(hy, 'talks/h1/assets/pic.png'));
+        edit(path.join(hy, 'shared/project.css'), s => s + '\n.hx-proj { --hx-proj: 11; }\n');
+        addSlides(path.join(hy, 'talks/h1'), '    <section><p class="hx-proj">Project CSS</p><img src="assets/pic.png" alt=""></section>');
+        cases.push({ mode: 'hybrid', proj: hy, deck: 'talks/h1', slides: 3,
+          has: ['shared/project.css', 'shared/themes/default/theme.css', 'assets/pic.png'],
+          styles: [['.hx-proj', '--hx-proj', '11']] });
+
+        // design: the brand repo, a theme of its own as the default, slide CSS, and a showcase deck.
+        const br = path.join(root, 'brand');
+        run(['init', br, '--mode', 'design', '--no-redline'], root);
+        copyDir(path.join(br, 'shared/themes/default'), path.join(br, 'shared/themes/acme'));
+        edit(path.join(br, 'shared/themes/acme/theme.css'), s => s + '\n:root { --acme-mark: 7; }\n');
+        edit(path.join(br, 'shared/theme.css'), s => s.replace('themes/default/theme.css', 'themes/acme/theme.css').replace('--default-theme: default', '--default-theme: acme'));
+        edit(path.join(br, 'shared/project.css'), s => s + '\n.acme-hero h2 { --acme-hero: 3; }\n');
+        run(['new', 'showcase/s1', '--title', 'Showcase'], br);
+        addSlides(path.join(br, 'showcase/s1'), '    <section class="acme-hero"><h2>Hero</h2></section>');
+        fs.writeFileSync(path.join(br, '.gitignore'), 'package/\npackage.zip\n');
+        git(['init', '-q'], br); git(['add', '-A'], br); git(['commit', '-qm', 'brand'], br);
+        cases.push({ mode: 'design', proj: br, deck: 'showcase/s1', slides: 3,
+          has: ['shared/project.css', 'shared/themes/acme/theme.css'], hasNot: ['shared/themes/default/theme.css'],
+          styles: [['.acme-hero h2', '--acme-hero', '3']], mark: '7' });
+
+        // decks: presentations only, the design from the brand repo, and an addition of its own in local.css.
+        const tk = path.join(root, 'talks');
+        const ini = run(['init', tk, '--mode', 'decks', '--design', br, '--no-redline'], root);
+        check(ini.code === 0 && fs.existsSync(path.join(tk, 'shared/themes/acme/theme.css')), 'decks repo: the design came in', ini.out.slice(-300));
+        run(['new', 'talks/t1', '--title', 'Talk'], tk);
+        edit(path.join(tk, 'shared/local.css'), s => s + '\n.tx-local { --tx-local: 6; }\n');
+        addSlides(path.join(tk, 'talks/t1'), '    <section class="acme-hero"><h2>Hero</h2><p class="tx-local">Local CSS</p></section>');
+        cases.push({ mode: 'decks', proj: tk, deck: 'talks/t1', slides: 3,
+          has: ['shared/project.css', 'shared/themes/acme/theme.css'], hasNot: ['shared/themes/default/theme.css'],
+          styles: [['.acme-hero h2', '--acme-hero', '3'], ['.tx-local', '--tx-local', '6']], mark: '7' });
+
+        for (const k of cases) {
+          const zip = path.join(elsewhere, k.mode + '.zip');
+          fs.mkdirSync(elsewhere, { recursive: true });
+          publishTo(k.proj, zip);
+          const pub = run(['publish', k.deck, '--no-pdf'], k.proj);
+          check(pub.code === 0 && fs.existsSync(zip), `${k.mode}: publish hands {zip} to the command`, pub.out.slice(-400));
+          if (!fs.existsSync(zip)) continue;
+          const names = readZip(zip).map(e => e.name);
+          const must = ['index.html', 'README.txt', 'shared/styles.css', 'shared/scripts.js', 'shared/theme.css', 'shared/local.css', 'shared/vendor/reveal/reveal.js', 'shared/vendor/reveal/reveal.css', ...k.has];
+          check(must.every(n => names.includes(n)), `${k.mode}: the zip has the runtime, the theme and the project's CSS`, must.filter(n => !names.includes(n)).join(', '));
+          check(!(k.hasNot || []).some(n => names.includes(n)), `${k.mode}: and no theme the deck does not wear`, (k.hasNot || []).filter(n => names.includes(n)).join(', '));
+          check(!names.some(n => /^(decks\.json|\.decks\/|\.git\/|brand\/|node_modules\/)|redline/.test(n)), `${k.mode}: nothing of the repo or the studio`, names.filter(n => /^(decks\.json|\.decks\/|\.git\/|brand\/|node_modules\/)|redline/.test(n)).join(', '));
+
+          // Unpacked somewhere else, opened from disk, offline.
+          const out = path.join(elsewhere, k.mode);
+          for (const e of readZip(zip)) { const f = path.join(out, ...e.name.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, e.data); }
+          const r = await renderOffline(path.join(out, 'index.html'), k);
+          check(r.ready, `${k.mode}: the unpacked deck starts (Reveal ready, ${k.slides}+ slides)`, JSON.stringify(r.state));
+          check(r.failed.length === 0, `${k.mode}: every file it asks for loads`, r.failed.join('\n'));
+          check(r.remote.length === 0, `${k.mode}: nothing is asked of the network`, r.remote.join('\n'));
+          check(r.errors.length === 0, `${k.mode}: no script errors`, r.errors.join('\n'));
+          check(r.state && r.state.badFonts.length === 0 && r.state.fonts > 0, `${k.mode}: its fonts load`, JSON.stringify(r.state && r.state.badFonts));
+          check(r.state && r.state.badImgs.length === 0, `${k.mode}: its images load`, JSON.stringify(r.state && r.state.badImgs));
+          check(r.state && r.state.styled, `${k.mode}: styles.css and the theme apply (the deck is not unstyled)`, JSON.stringify(r.state));
+          for (const [sel, prop, want] of k.styles) {
+            const got = r.state && r.state.styles[sel];
+            check(got === want, `${k.mode}: ${sel} gets ${prop} from the project's CSS`, `got ${got}`);
+          }
+          if (k.mark) check(r.state && r.state.mark === k.mark, `${k.mode}: the design's own theme is the one worn`, `--acme-mark: ${r.state && r.state.mark}`);
+        }
+      } finally {
+        if (!flag('keep')) try { fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch (e) { /* Windows */ }
+        else console.log('\n  handover kept at', root);
+      }
+    },
+
     // decks publish, no browser: argv substitution, dry run, exit codes, --skip-package.
     async publish() {
       const run = (args, cwd) => { try { return { code: 0, out: execFileSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', stdio: 'pipe' }) }; }
@@ -403,6 +552,47 @@ function groups(env) {
         cfg(q(process.execPath) + ' tools/rec.js argv.json {name}');
         const rel = run(['publish', 'talks/q3', '--skip-package'], p);
         check(rel.code === 0 && fs.existsSync(out) && got()[0] === 'q3', 'the command runs in the project folder: tools/rec.js and argv.json are found there', rel.out.slice(-300));
+
+        // --zip: the package's files at the zip's root, index.html first, each one intact.
+        const zipFile = path.join(deckDir, 'package.zip');
+        const pz = run(['package', 'talks/q3', '--no-pdf', '--zip'], p);
+        check(pz.code === 0 && fs.existsSync(zipFile), 'package --zip writes <deck>/package.zip', pz.out.slice(-300));
+        if (fs.existsSync(zipFile)) {
+          const entries = readZip(zipFile);
+          const pkgDir = path.join(deckDir, 'package');
+          const onDisk = (function walk(d, o = []) {
+            for (const e of fs.readdirSync(d, { withFileTypes: true })) { const x = path.join(d, e.name); if (e.isDirectory()) walk(x, o); else o.push(x); }
+            return o;
+          })(pkgDir);
+          const { crc32 } = require(path.join(__dirname, '..', 'tools', 'lib', 'zip.js'));
+          check(entries.length === onDisk.length && entries[0].name === 'index.html' && !entries.some(e => e.name.includes('\\') || e.name.startsWith('package/')),
+            'the zip holds every file of the package at its root, index.html first', entries.slice(0, 3).map(e => e.name).join(', '));
+          const bad = entries.filter(e => { const d = path.join(pkgDir, e.name); return !fs.existsSync(d) || !e.data.equals(fs.readFileSync(d)) || crc32(e.data) !== e.crc; });
+          check(bad.length === 0, 'every entry unpacks to the file on disk, with its CRC', bad.map(e => e.name).join(', '));
+          const ut = require('child_process').spawnSync('unzip', ['-tq', zipFile], { encoding: 'utf8' });
+          if (!ut.error) check(ut.status === 0, 'unzip -t finds no error in it', (ut.stdout || '') + (ut.stderr || ''));
+        }
+        check(run(['package', 'talks/q3', '--no-pdf'], p).code === 0 && !fs.existsSync(zipFile), 'packaging without --zip removes an old zip');
+
+        // {zip} in the publish command makes the zip and hands over its path.
+        fs.rmSync(out, { force: true });
+        cfg(q(process.execPath) + ' tools/rec.js argv.json {zip}');
+        const pzr = run(['publish', 'talks/q3', '--no-pdf'], p);
+        check(pzr.code === 0 && fs.existsSync(zipFile) && fs.existsSync(out) && got()[0] === zipFile, '{zip} makes the zip and passes its path', pzr.out.slice(-300));
+        fs.rmSync(zipFile, { force: true });
+        const nz = run(['publish', 'talks/q3', '--skip-package'], p);
+        check(nz.code !== 0 && /--zip/.test(nz.out), '--skip-package with {zip} and no zip says how to make one', nz.out.slice(0, 200));
+
+        // .gitignore: init has package.zip; update adds it only where package/ is ignored, and nothing else.
+        const gi = path.join(p, '.gitignore');
+        check(/^package\.zip$/m.test(fs.readFileSync(gi, 'utf8')), 'init gitignores package.zip');
+        fs.writeFileSync(gi, 'node_modules/\npackage/\n');
+        run(['update'], p);
+        const g1 = fs.readFileSync(gi, 'utf8');
+        check(/^package\.zip$/m.test(g1) && !/^screenshots/m.test(g1), 'update adds package.zip beside package/, and not the lines taken out', g1);
+        fs.writeFileSync(gi, 'node_modules/\n');
+        run(['update'], p);
+        check(!/package/.test(fs.readFileSync(gi, 'utf8')), 'update leaves a .gitignore without package/ alone');
       } finally { fs.rmSync(p, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }
     },
 
@@ -1052,6 +1242,13 @@ function groups(env) {
         fs.existsSync(shots) ? fs.readdirSync(shots).join(', ') : 'no folder');
       check(await sr(c, `r.querySelector('.umx-sheet-job a').getAttribute('href')`) === `/${DECK}/screenshots/index.html`, 'the link opens the gallery');
       check(await sr(c, `!!r.querySelector('.umx-sheet:not([hidden])')`), 'the page did not reload under it');
+      // Zip: the package folder and package.zip, from Settings; the page must not reload on the zip.
+      await press(c, 'runZip');
+      check(await srWait(c, `/Zip ready/.test((r.querySelector('.umx-sheet-job') || {}).textContent || '')`, { tries: 900 }), 'the Zip job finishes',
+        await sr(c, `(r.querySelector('.umx-sheet-job') || {}).textContent`));
+      check(fs.existsSync(path.join(dir, DECK, 'package.zip')) && fs.existsSync(path.join(dir, DECK, 'package', 'index.html')), 'Zip writes package/ and package.zip');
+      check(await sr(c, `(r.querySelector('.umx-sheet-job a') || {}).getAttribute && r.querySelector('.umx-sheet-job a').getAttribute('href')`) === `/${DECK}/package.zip`, 'its link is the zip');
+      check(await sr(c, `!!r.querySelector('.umx-sheet:not([hidden])')`), 'the page did not reload on the zip');
       if (!flag('pdf')) return;
       await press(c, 'runPdf');
       check(await srWait(c, `/PDF ready/.test((r.querySelector('.umx-sheet-job') || {}).textContent || '')`, { tries: 600 }), 'the PDF job finishes');
@@ -1117,13 +1314,13 @@ async function main() {
   const names = Object.keys(all).filter(n => !ONLY || ONLY.includes(n));
   const t0 = Date.now();
   try {
-    for (const n of ['cli', 'design', 'publish', 'studio'].filter(x => names.includes(x))) {
+    for (const n of ['cli', 'design', 'publish', 'handover', 'studio'].filter(x => names.includes(x))) {
       current = { name: n, checks: [], failed: false }; results.push(current);
       process.stdout.write(`  ${n}…`);
       try { await all[n](); } catch (err) { check(false, 'threw', err.stack); }
       process.stdout.write(current.failed ? ' FAIL\n' : ' ok\n');
     }
-    const browserGroups = names.filter(n => !['studio', 'cli', 'design', 'publish'].includes(n));
+    const browserGroups = names.filter(n => !['studio', 'cli', 'design', 'publish', 'handover'].includes(n));
     if (browserGroups.length) {
       await withChrome(env.origin + '/', async c => {
         await c.send('Page.enable');

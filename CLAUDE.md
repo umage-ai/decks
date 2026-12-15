@@ -26,6 +26,7 @@ shared/                   # THE RUNTIME — what `decks init` copies into a proj
 tools/                    # studio, export-pdf, package-deck, shoot, present, check,
 │                         #   build-slide-library, export-report, lib/
 │   ├── lib/design.js     #   modes (hybrid/design/decks), the design from git, contribute
+│   ├── lib/zip.js        #   a folder → .zip with Node's zlib (decks package --zip)
 │   ├── build-slide-docs.js  # maintainer: shared/docs/slides/ from the partials + ROUTING
 │   └── vendor-reveal.js     # maintainer: bump reveal.js into shared/vendor/reveal/
 skills/                   # what `init` installs into .claude/skills/

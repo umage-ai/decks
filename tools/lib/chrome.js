@@ -46,6 +46,7 @@ function cdp(wsUrl) {
     const ws = new WebSocket(wsUrl);
     let nextId = 1;
     const pending = new Map();
+    const listeners = new Map();   // CDP events: method → [fn]
     ws.onopen = () => resolve({
       send(method, params = {}) {
         return new Promise((res, rej) => {
@@ -54,6 +55,8 @@ function cdp(wsUrl) {
           ws.send(JSON.stringify({ id, method, params }));
         });
       },
+      /* Events need their domain enabled first (Network.enable, Runtime.enable, …). */
+      on(method, fn) { if (!listeners.has(method)) listeners.set(method, []); listeners.get(method).push(fn); },
       close() { ws.close(); },
     });
     ws.onerror = e => reject(new Error('WebSocket error: ' + (e.message || 'connect failed')));
@@ -63,6 +66,8 @@ function cdp(wsUrl) {
         const { res, rej } = pending.get(msg.id);
         pending.delete(msg.id);
         msg.error ? rej(new Error(msg.error.message)) : res(msg.result);
+      } else if (msg.method && listeners.has(msg.method)) {
+        for (const fn of listeners.get(msg.method)) fn(msg.params);
       }
     };
   });

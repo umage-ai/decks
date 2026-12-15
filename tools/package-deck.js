@@ -31,6 +31,8 @@
    Options:
      --out <dir>   write somewhere other than <deck>/package
      --no-pdf      skip the PDF
+     --zip         also write <out>.zip (by default <deck>/package.zip), the
+                   folder's contents at the zip's root, ready to upload
    Env:
      PORT, CHROME  as for export-pdf.js
 
@@ -40,6 +42,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { zipDir } = require('./lib/zip');
 
 const PROJECT = require('./lib/project').load();
 const ROOT = PROJECT.root;
@@ -124,7 +127,7 @@ async function main() {
   const deck = (argv.find(a => !a.startsWith('--')) || '')
     .replace(/\\/g, '/').replace(/\/+$/, '');
   if (!deck) {
-    console.error('Usage: node tools/package-deck.js <deck-folder> [--out <dir>] [--no-pdf]');
+    console.error('Usage: node tools/package-deck.js <deck-folder> [--out <dir>] [--no-pdf] [--zip]');
     process.exit(1);
   }
   const deckDir = path.join(ROOT, deck);
@@ -138,9 +141,11 @@ async function main() {
   const out = path.resolve(outIdx !== -1 ? argv[outIdx + 1] : path.join(deckDir, 'package'));
   const wantPdf = !argv.includes('--no-pdf');
   const name = path.basename(deck);
+  const zipFile = out + '.zip';
 
   log(`Packaging ${deck}`);
   rmrf(out);
+  rmrf(zipFile);   // a zip from an earlier run would no longer match the folder
   fs.mkdirSync(out, { recursive: true });
 
   let html = fs.readFileSync(src, 'utf8');
@@ -301,6 +306,10 @@ ${PRESENTER ? `\n${PRESENTER}\n` : ''}`);
   })(out);
 
   log(`\nDone — ${path.relative(ROOT, out)} (${(size / 1048576).toFixed(1)} MB)`);
+  if (argv.includes('--zip')) {
+    const z = zipDir(out, zipFile);
+    log(`       ${path.relative(ROOT, zipFile)} (${z.files} files, ${(z.bytes / 1048576).toFixed(1)} MB): index.html at its root, ready to upload`);
+  }
   log('Open its index.html with the network off. That is the test.');
 }
 

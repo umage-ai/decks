@@ -101,7 +101,7 @@ try {
   fs.watch(REPO, { recursive: true }, (_e, filename) => {
     if (!filename) return;
     const rel = filename.replace(/\\/g, '/');
-    if (/^(\.git|node_modules|\.redline|\.decks)(\/|$)/.test(rel) || /(^|\/)(\.shots|screenshots|package)\//.test(rel)) return;
+    if (/^(\.git|node_modules|\.redline|\.decks)(\/|$)/.test(rel) || /(^|\/)(\.shots|screenshots|package)\//.test(rel) || /(^|\/)package\.zip$/.test(rel)) return;
     clearTimeout(debounce.get(rel));
     debounce.set(rel, setTimeout(() => {
       debounce.delete(rel);
@@ -152,7 +152,9 @@ async function fsApi(req, res, op, q) {
 const TASKS = {
   pdf: { script: 'export-pdf.js', extra: [], out: d => `${d}/${path.basename(d)}.pdf` },
   'pdf-notes': { script: 'export-pdf.js', extra: ['--notes'], out: d => `${d}/${path.basename(d)}-notes.pdf` },
-  package: { script: 'package-deck.js', extra: [], out: d => `${d}/package/index.html` },
+  package: { script: 'package-deck.js', extra: [], out: d => `${d}/package/index.html`, lock: 'package' },
+  // The same folder, plus <deck>/package.zip to upload (index.html at its root).
+  'package-zip': { script: 'package-deck.js', extra: ['--zip'], out: d => `${d}/package.zip`, lock: 'package' },
   // b.slides: "7" or "7.2" (the editor's numbering) for one slide, absent for all.
   // --dev only, and not about a deck: the editor's own test suite.
   test: { script: 'test-editor.js', extra: ['--quick'], out: () => null, global: true, dev: true },
@@ -181,7 +183,7 @@ async function runTask(req, res) {
   if (!task.global && (!d || !d.rel || !fs.existsSync(path.join(d.abs, 'index.html')))) return json(res, 400, { error: 'no such deck' });
   const extra = typeof task.extra === 'function' ? task.extra(body) : task.extra;
   const target = task.global ? [] : [d.rel];
-  const key = body.task + ':' + target.join();
+  const key = (task.lock || body.task) + ':' + target.join();   // package and package-zip write the same folder
   if (running.has(key)) return json(res, 409, { error: 'already running' });
 
   // Streamed back as plain lines; the last one is "@@done {json}".

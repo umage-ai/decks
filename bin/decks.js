@@ -11,8 +11,8 @@
      decks new <name>           a new deck at <name>/index.html, from the project's template
      decks studio [deck]        local server: live reload, Redline review, + Slide, Settings
      decks pdf <deck>           the hand-over PDF (--notes: the speaker's copy)
-     decks package <deck>       one offline folder for the room, plus its PDF
-     decks publish <deck>       package it, then run decks.json "publish" (--dry-run, --skip-package, --no-pdf, -- extra args)
+     decks package <deck>       one offline folder for the room, plus its PDF (--zip: and package.zip)
+     decks publish <deck>       package it, then run decks.json "publish" (--dry-run, --skip-package, --no-pdf, -- extra args; {zip} for the zip)
      decks shoot <deck>         screenshots, both surfaces, into <deck>/screenshots/
      decks present <deck>       a frameless window to share in Teams / Zoom / Meet (--window: a browser window)
      decks viewer [install]     the frameless viewer: where it comes from, or fetch it for this machine
@@ -210,14 +210,7 @@ function init() {
     const section = mode === 'design' ? DESIGN_SECTION : mode === 'decks' ? decksSection(opt('design')) : AGENT_SECTION;
     fs.writeFileSync(path.join(root, name), (have ? have.replace(/\s*$/, '\n\n') : '') + section);
   }
-  const gi = path.join(root, '.gitignore');
-  const want = ['node_modules/', 'screenshots/', 'package/', '.redline/', ...(mode === 'decks' ? ['.decks/', 'decks.local.json'] : [])];
-  const have = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8') : '';
-  // "node_modules", "/node_modules/" and "node_modules/" all already cover it.
-  const bare = s => s.trim().replace(/^\/+|\/+$/g, '');
-  const lines = new Set(have.split(/\r?\n/).map(bare));
-  const add = want.filter(w => !lines.has(bare(w)));
-  if (add.length) fs.appendFileSync(gi, (have && !have.endsWith('\n') ? '\n' : '') + '# decks: dependencies, screenshots, packages, review notes' + (mode === 'decks' ? ', the design checkout' : '') + '\n' + add.join('\n') + '\n');
+  ensureGitignore(root, mode);
   /* Run through `npx @umage.ai/decks init` with nothing installed, the next
      `npx decks …` would fetch the unrelated npm package called "decks". */
   let designNote = '';
@@ -246,6 +239,21 @@ ${mode === 'design' ? `  ask your agent to "make a theme from our website" (the 
 }
 
 // ---- update ----------------------------------------------------------------------
+/* What the tools write that is never committed. init adds all of it. update adds only
+   package.zip (new in 0.3), and only where package/ is already ignored: a line someone
+   took out on purpose stays out. Returns the lines it added. */
+function ensureGitignore(root, mode, { dry = false, updating = false } = {}) {
+  const gi = path.join(root, '.gitignore');
+  const want = ['node_modules/', 'screenshots/', 'package/', 'package.zip', '.redline/', ...(mode === 'decks' ? ['.decks/', 'decks.local.json'] : [])];
+  const have = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8') : '';
+  // "node_modules", "/node_modules/" and "node_modules/" all already cover it.
+  const bare = s => s.trim().replace(/^\/+|\/+$/g, '');
+  const lines = new Set(have.split(/\r?\n/).map(bare));
+  const add = want.filter(w => !lines.has(bare(w)) && (!updating || (w === 'package.zip' && lines.has('package'))));
+  if (add.length && !dry) fs.appendFileSync(gi, (have && !have.endsWith('\n') ? '\n' : '') + (updating ? '# decks: a package as a zip (decks package --zip)' : '# decks: dependencies, screenshots, packages, review notes' + (mode === 'decks' ? ', the design checkout' : '')) + '\n' + add.join('\n') + '\n');
+  return add;
+}
+
 function update() {
   const project = require(path.join(PKG, 'tools', 'lib', 'project')).load();
   const root = project.root;
@@ -287,6 +295,8 @@ function update() {
     if (fs.existsSync(dest) && hashFile(dest) === h) { if (!dry) fs.rmSync(dest); report.removed.push(rel); }
   }
   if (!dry) writeManifest(root, next);
+  const ignored = ensureGitignore(root, project.mode, { dry, updating: true });
+  if (ignored.length) report.added.push('.gitignore: ' + ignored.join(', '));
   // A project from before project.css: styles.css now imports it, so give it one.
   for (const own of PROJECT_OWNED) {
     if (!fs.existsSync(path.join(root, own))) { if (!dry) copy(path.join(PKG, own), path.join(root, own)); report.added.push(own + ' (yours from now on)'); }
