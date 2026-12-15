@@ -134,8 +134,8 @@ before. The guide, `shared/docs/DECKS.md`, has the details.
 | `decks new <folder> [--title …] [--light]` | a deck from the project's template |
 | `decks studio [deck] [--open] [--port N] [--dev]` | the local studio |
 | `decks pdf <deck> [--notes] [--full-res]` | the hand-over PDF, or the speaker's copy |
-| `decks package <deck> [--no-pdf]` | an offline folder for the room |
-| `decks publish <deck> [--no-pdf] [--skip-package] [--dry-run] [-- args]` | package it, then run the `publish` command from `decks.json` |
+| `decks package <deck> [--no-pdf] [--zip]` | an offline folder for the room; `--zip` adds `package.zip` for an upload |
+| `decks publish <deck> [--no-pdf] [--skip-package] [--dry-run] [-- args]` | package it, then run the `publish` command from `decks.json` (`{zip}` hands it the zip) |
 | `decks shoot <deck> [--slides 3,7.2] [--theme both]` | screenshots into `<deck>/screenshots/` |
 | `decks present <deck> [--window \| --fullscreen] [--edge] [--size 1920x1080]` | a presenting window for a meeting: frameless by default |
 | `decks check [--visual]` | the static checks, and the fold sweep |

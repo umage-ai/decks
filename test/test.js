@@ -403,6 +403,57 @@ function groups(env) {
         cfg(q(process.execPath) + ' tools/rec.js argv.json {name}');
         const rel = run(['publish', 'talks/q3', '--skip-package'], p);
         check(rel.code === 0 && fs.existsSync(out) && got()[0] === 'q3', 'the command runs in the project folder: tools/rec.js and argv.json are found there', rel.out.slice(-300));
+
+        // --zip: the package's files at the zip's root, index.html first, each one intact.
+        const zipFile = path.join(deckDir, 'package.zip');
+        const pz = run(['package', 'talks/q3', '--no-pdf', '--zip'], p);
+        check(pz.code === 0 && fs.existsSync(zipFile), 'package --zip writes <deck>/package.zip', pz.out.slice(-300));
+        if (fs.existsSync(zipFile)) {
+          const z = fs.readFileSync(zipFile), entries = [];
+          const endAt = z.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+          let at = z.readUInt32LE(endAt + 16);
+          for (let i = 0; i < z.readUInt16LE(endAt + 10); i++) {
+            const nameLen = z.readUInt16LE(at + 28), name = z.toString('utf8', at + 46, at + 46 + nameLen);
+            const method = z.readUInt16LE(at + 10), crc = z.readUInt32LE(at + 16), csize = z.readUInt32LE(at + 20), off = z.readUInt32LE(at + 42);
+            const start = off + 30 + z.readUInt16LE(off + 26) + z.readUInt16LE(off + 28);
+            const raw = z.subarray(start, start + csize);
+            entries.push({ name, crc, data: method === 8 ? require('zlib').inflateRawSync(raw) : raw });
+            at += 46 + nameLen + z.readUInt16LE(at + 30) + z.readUInt16LE(at + 32);
+          }
+          const pkgDir = path.join(deckDir, 'package');
+          const onDisk = (function walk(d, o = []) {
+            for (const e of fs.readdirSync(d, { withFileTypes: true })) { const x = path.join(d, e.name); if (e.isDirectory()) walk(x, o); else o.push(x); }
+            return o;
+          })(pkgDir);
+          const { crc32 } = require(path.join(__dirname, '..', 'tools', 'lib', 'zip.js'));
+          check(entries.length === onDisk.length && entries[0].name === 'index.html' && !entries.some(e => e.name.includes('\\') || e.name.startsWith('package/')),
+            'the zip holds every file of the package at its root, index.html first', entries.slice(0, 3).map(e => e.name).join(', '));
+          const bad = entries.filter(e => { const d = path.join(pkgDir, e.name); return !fs.existsSync(d) || !e.data.equals(fs.readFileSync(d)) || crc32(e.data) !== e.crc; });
+          check(bad.length === 0, 'every entry unpacks to the file on disk, with its CRC', bad.map(e => e.name).join(', '));
+          const ut = require('child_process').spawnSync('unzip', ['-tq', zipFile], { encoding: 'utf8' });
+          if (!ut.error) check(ut.status === 0, 'unzip -t finds no error in it', (ut.stdout || '') + (ut.stderr || ''));
+        }
+        check(run(['package', 'talks/q3', '--no-pdf'], p).code === 0 && !fs.existsSync(zipFile), 'packaging without --zip removes an old zip');
+
+        // {zip} in the publish command makes the zip and hands over its path.
+        fs.rmSync(out, { force: true });
+        cfg(q(process.execPath) + ' tools/rec.js argv.json {zip}');
+        const pzr = run(['publish', 'talks/q3', '--no-pdf'], p);
+        check(pzr.code === 0 && fs.existsSync(zipFile) && fs.existsSync(out) && got()[0] === zipFile, '{zip} makes the zip and passes its path', pzr.out.slice(-300));
+        fs.rmSync(zipFile, { force: true });
+        const nz = run(['publish', 'talks/q3', '--skip-package'], p);
+        check(nz.code !== 0 && /--zip/.test(nz.out), '--skip-package with {zip} and no zip says how to make one', nz.out.slice(0, 200));
+
+        // .gitignore: init has package.zip; update adds it only where package/ is ignored, and nothing else.
+        const gi = path.join(p, '.gitignore');
+        check(/^package\.zip$/m.test(fs.readFileSync(gi, 'utf8')), 'init gitignores package.zip');
+        fs.writeFileSync(gi, 'node_modules/\npackage/\n');
+        run(['update'], p);
+        const g1 = fs.readFileSync(gi, 'utf8');
+        check(/^package\.zip$/m.test(g1) && !/^screenshots/m.test(g1), 'update adds package.zip beside package/, and not the lines taken out', g1);
+        fs.writeFileSync(gi, 'node_modules/\n');
+        run(['update'], p);
+        check(!/package/.test(fs.readFileSync(gi, 'utf8')), 'update leaves a .gitignore without package/ alone');
       } finally { fs.rmSync(p, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }
     },
 

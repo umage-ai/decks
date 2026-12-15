@@ -101,7 +101,7 @@ try {
   fs.watch(REPO, { recursive: true }, (_e, filename) => {
     if (!filename) return;
     const rel = filename.replace(/\\/g, '/');
-    if (/^(\.git|node_modules|\.redline|\.decks)(\/|$)/.test(rel) || /(^|\/)(\.shots|screenshots|package)\//.test(rel)) return;
+    if (/^(\.git|node_modules|\.redline|\.decks)(\/|$)/.test(rel) || /(^|\/)(\.shots|screenshots|package)\//.test(rel) || /(^|\/)package\.zip$/.test(rel)) return;
     clearTimeout(debounce.get(rel));
     debounce.set(rel, setTimeout(() => {
       debounce.delete(rel);

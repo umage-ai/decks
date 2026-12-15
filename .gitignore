@@ -4,6 +4,7 @@ screenshots/
 **/screenshots/
 package/
 **/package/
+package.zip
 # Redline's review notes
 .redline/
 *.pdf

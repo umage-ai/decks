@@ -16,6 +16,8 @@
      {title}    the deck's <title>
      {pdf}      absolute path of the PDF, empty if there is none
                 (an argument that is only {pdf} is then left out)
+     {zip}      absolute path of <deck>/package.zip, the package's
+                contents zipped for an upload; naming it makes the zip
 
    The command is split into arguments (single and double quotes, and
    \" \\ inside double quotes) and run WITHOUT a shell, so nothing in a
@@ -66,7 +68,7 @@ function splitCommand(s) {
 function resolveArgs(words, values) {
   const out = [];
   for (const w of words) {
-    const r = w.replace(/\{(package|deck|name|title|pdf)\}/g, (_, k) => values[k]);
+    const r = w.replace(/\{(package|deck|name|title|pdf|zip)\}/g, (_, k) => values[k]);
     if (w === '{pdf}' && r === '') continue;
     out.push(r);
   }
@@ -94,7 +96,7 @@ const NO_CONFIG = `No "publish" in decks.json. Add the command that publishes a 
   }
 
 or a string: "publish": "rsync -a {package}/ host:/var/www/{name}/"
-Placeholders: {package} {deck} {name} {title} {pdf}. Each is one argument; the command runs without a shell.
+Placeholders: {package} {deck} {name} {title} {pdf} {zip}. Each is one argument; the command runs without a shell.
 Keep any state file the tool writes in the deck folder ({deck}), not in the package: the package is rebuilt every time.`;
 
 function main() {
@@ -117,22 +119,26 @@ function main() {
   const pkg = path.join(deckDir, 'package');
   const wantPdf = spec.pdf === true && !flag('no-pdf');
   const pdfFile = path.join(pkg, `${name}.pdf`);
+  const zipFile = pkg + '.zip';
 
   let words;
   try { words = splitCommand(spec.command); } catch (e) { fail(e.message); }
   if (!words.length) fail(NO_CONFIG);
+  const wantZip = words.some(w => w.includes('{zip}'));
 
   const dry = flag('dry-run');
   if (!flag('skip-package') && !dry) {
-    const args = [path.join(__dirname, 'package-deck.js'), deck, ...(wantPdf ? [] : ['--no-pdf'])];
+    const args = [path.join(__dirname, 'package-deck.js'), deck, ...(wantPdf ? [] : ['--no-pdf']), ...(wantZip ? ['--zip'] : [])];
     const r = spawnSync(process.execPath, args, { stdio: 'inherit', cwd: process.cwd(), env: process.env });
     if (r.status !== 0) fail('Packaging failed; nothing was published.');
   } else if (!dry && !fs.existsSync(path.join(pkg, 'index.html'))) {
     fail(`--skip-package: there is no package at ${pkg} yet. Run decks package ${deck} first.`);
+  } else if (!dry && wantZip && !fs.existsSync(zipFile)) {
+    fail(`--skip-package: the command names {zip}, and there is no ${zipFile} yet. Run decks package ${deck} --zip first.`);
   }
 
   const argv = [...resolveArgs(words, {
-    package: pkg, deck: deckDir, name, title: deckTitle(index),
+    package: pkg, deck: deckDir, name, title: deckTitle(index), zip: zipFile,
     pdf: (dry && !flag('skip-package') ? wantPdf : fs.existsSync(pdfFile) && !flag('no-pdf')) ? pdfFile : '',
   }), ...extra];
 
