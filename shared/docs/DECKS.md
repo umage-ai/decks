@@ -729,7 +729,7 @@ The keys work from either toolbar.
 | **K** (or S) | sketch over the slide: boxes, arrows, pen, labels; Enter saves |
 | **+** | **+ Slide**: a layout from the library, after this slide (see below) |
 | **,** | **Settings**: everything a deck and this slide can be told (see below) |
-| **N** | the notes panel, with a **Deck** section: PDF, speaker's copy, package, screenshots, present online |
+| **N** | the notes panel, with a **Deck** section: PDF, speaker's copy, package, zip (the package plus `package.zip` to upload), screenshots, present online |
 | **P** | **▶ present**: the presenting window, as Settings → *Present online* last set it (full screen here when the studio cannot open one) |
 | **G** | the slide button: click it to jump to a slide. On Redline's bar, only while they apply, `↧ 46px` (past the fold) and `2 drafts` (click: rewrite them) |
 | **D** | switch deck (search, open-note counts, *hide*) |

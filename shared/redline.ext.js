@@ -39,7 +39,7 @@ import { makeEdits, srcEls } from './redline/source.js';
 import { settingsSheet } from './redline/settings.js';
 import { addSlide } from './redline/add.js';
 
-const JOB_LABEL = { pdf: 'PDF', 'pdf-notes': 'Speaker’s copy', package: 'Package', shots: 'Screenshots', present: 'Presenting window', test: 'Editor tests' };
+const JOB_LABEL = { pdf: 'PDF', 'pdf-notes': 'Speaker’s copy', package: 'Package', 'package-zip': 'Zip', shots: 'Screenshots', present: 'Presenting window', test: 'Editor tests' };
 const AFTER = 'umage-redline-after';
 
 export default async function umageDeckTools(rl) {
@@ -449,6 +449,7 @@ export default async function umageDeckTools(rl) {
       <button class="umx-btn primary" data-job="pdf" title="tools/export-pdf.js → ${esc(DECK.split('/').pop())}.pdf">PDF</button>
       <button class="umx-btn" data-job="pdf-notes" title="export-pdf.js --notes: every slide, then its speaker notes">Speaker’s copy</button>
       <button class="umx-btn" data-job="package" title="tools/package-deck.js: one offline folder + its PDF">Package</button>
+      <button class="umx-btn" data-job="package-zip" title="package-deck.js --zip: the package, and package.zip to upload (index.html at its root)">Zip</button>
     </div>
     <div class="row">
       <button class="umx-btn" data-job="shots" data-scope="slide" title="tools/shoot.js, both surfaces → screenshots/">Screenshot this slide</button>

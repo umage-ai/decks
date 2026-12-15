@@ -314,11 +314,12 @@ export function settingsSheet(ctx) {
            <button type="button" class="umx-btn" data-set="notesView"${v.notesCount ? '' : ' disabled title="No slide has speaker notes yet"'}>Speaker’s copy ↗</button></span>`)}
         ${row('Generate PDF', 'tools/export-pdf.js · package-deck.js', `The export to hand over: images downscaled, fonts embedded once — a fraction of a Ctrl+P’s size.
           <i>PDF</i> writes <code>${esc(pdfName)}</code> next to the deck, <i>with notes</i> the speaker’s copy
-          (<code>${esc(pdfName.replace(/\.pdf$/, '-notes.pdf'))}</code>), <i>package</i> the offline folder for the room (<code>package/</code>).
-          The same buttons are in the notes panel (N) under <i>Deck</i>. ${notIndex} ${jobHere(/^(pdf|pdf-notes|package)$/)}`,
+          (<code>${esc(pdfName.replace(/\.pdf$/, '-notes.pdf'))}</code>), <i>package</i> the offline folder for the room (<code>package/</code>), <i>zip</i> the same folder plus <code>package.zip</code> to upload, <code>index.html</code> at its root.
+          The same buttons are in the notes panel (N) under <i>Deck</i>. ${notIndex} ${jobHere(/^(pdf|pdf-notes|package|package-zip)$/)}`,
           `<span class="umx-pair"><button type="button" class="umx-btn primary" data-set="runPdf">PDF</button>
            <button type="button" class="umx-btn" data-set="runPdfNotes"${v.notesCount ? '' : ' disabled title="No slide has speaker notes yet"'}>With notes</button>
-           <button type="button" class="umx-btn" data-set="runPackage">Package</button></span>`)}
+           <button type="button" class="umx-btn" data-set="runPackage">Package</button>
+           <button type="button" class="umx-btn" data-set="runZip"${job.can('package-zip') ? '' : ' disabled title="This studio started before Zip existed: restart it"'}>Zip</button></span>`)}
         ${row('Screenshots', 'tools/shoot.js → screenshots/', `This slide or every slide, at ${R.getConfig().width || 1280}×${R.getConfig().height || 720} on <b>both</b> surfaces, at its last fragment —
           the honest check for anything past the fold. They land in <code>${esc(DECK.split('/').pop() || 'deck')}/screenshots/</code> (gitignored)
           with an <code>index.html</code> that shows them side by side; a whole-deck run replaces the old set. ${notIndex} ${jobHere(/^shots$/)}`,
@@ -478,6 +479,7 @@ export function settingsSheet(ctx) {
     if (key === 'runPdf') return job.run('pdf');
     if (key === 'runPdfNotes') return job.run('pdf-notes');
     if (key === 'runPackage') return job.run('package');
+    if (key === 'runZip') return job.run('package-zip');
     if (key === 'runShot') return job.run('shots', { slides: v.slideNo });
     if (key === 'runShots') return job.run('shots');
     if (key === 'runTests') return job.run('test');

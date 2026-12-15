@@ -8,6 +8,11 @@
 - `decks publish`: `{zip}` in the command hands it that zip, and makes it.
 - `package.zip` is gitignored: `decks init` adds it, and `decks update` adds it
   where `package/` is already ignored. The studio does not reload on it.
+- The studio: **Zip** beside Package, in the notes panel's Deck section and
+  in Settings, makes the package and `package.zip`.
+- Tests: a deck from each mode (hybrid, design, decks) is published, its zip
+  unpacked somewhere else and opened from disk with the network off: every
+  file loads, the theme and the project's own CSS apply.
 
 ## 0.2.0 — 2026-12-15
 
