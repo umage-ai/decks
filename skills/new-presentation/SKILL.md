@@ -106,9 +106,9 @@ the project's own facts (people, roles, contact) are in its `CLAUDE.md` or
 
 ## Guardrails
 
-- **Never modify `shared/` except `shared/project.css`.** The rest is the
-  tool's, and `decks update` replaces it; `project.css` is the project's
-  own stylesheet. A layout worth reusing belongs in the project's own
+- **Never modify `shared/` except `shared/project.css`** (and
+  `shared/project.js`, for a slide that needs behaviour). The rest is the
+  tool's, and `decks update` replaces it; those two are the project's. A layout worth reusing belongs in the project's own
   partials folder; ask before adding one.
 - **Cover first, outro last.** A convention, not a rule; **+ Slide** keeps
   the outro last.

@@ -1,7 +1,43 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — 2026-12-15
 
+- **The project's CSS comes after the engine's.** `shared/styles.css` is now
+  only imports, in this order: `theme.css`, **`engine.css`** (every rule the
+  engine has, moved out of `styles.css` unchanged), `project.css`,
+  `local.css`. A project rule that ties an engine rule on specificity now
+  wins (`.team-card h3` over `.reveal h3`); before, every tie went to the
+  engine, because an `@import` has to come before the file's own rules.
+  Decks keep their one `<link>` to `styles.css`, so old decks get the new
+  order with no change to their markup, and a deck whose project CSS is
+  empty renders exactly as before. A template that links `project.css` a
+  second time after `styles.css` (the workaround) can drop that line.
+  `decks check` (themes) fails a `styles.css` whose imports are out of
+  order. The studio now reloads when `engine.css`, `project.css` or
+  `local.css` is saved (they arrive by `@import`, which a stylesheet swap
+  does not refetch).
+- **`shared/project.js`: the project's own runtime**, the way `project.css`
+  is its own CSS — and **`shared/local.js`**, a decks repo's additions, like
+  `local.css`. Project-owned (`decks init` writes them, `decks update` writes
+  only a missing one), loaded by `scripts.js` in every deck after its own
+  runtimes, shipped by `decks package`, part of the design a decks repo
+  takes with `decks update`, and `local.js` goes back with
+  `decks design contribute` into the design's `project.js`. The API is
+  `window.decks`: `ready(fn)` (Reveal ready; in print, after the PDF
+  layout; may return a Promise), `slide(fn)`, `overview(fn)`, `print`,
+  `showAll()`, `present`, `receiver`, `paged`, `format`, `base`, `settled`.
+  `decks pdf`, `shoot` and `check --visual` wait for `decks.settled`.
+  DECKS.md, "Your own runtime: project.js".
+- `decks library`: a project's own `page-*` and `card-*` partials join the
+  page and card libraries in their own format, instead of overflowing a
+  16:9 slide. A partial's link to a section id the library does not have (an
+  agenda's `#introduction`) is a note from `decks library` and `decks check`,
+  not a failure.
+- Themes: a device mock that must stay dark on paper takes
+  `data-theme="dark"` on its element — a dark island in every theme, no
+  selector needed. Documented (DECKS.md, the default theme's header, the
+  new-theme skill), and the `themes` check's message for a changed island
+  list says so.
 - `decks package --zip`: also `<deck>/package.zip`, the package with
   `index.html` at the zip's root, ready to upload. Made with Node's own
   zlib, no dependency.

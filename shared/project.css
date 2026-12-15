@@ -2,8 +2,9 @@
    This project's own slide styles
    ------------------------------------------------------------
    OWNED BY THE PROJECT, not by the runtime: `decks init` writes it once
-   and `decks update` never touches it. styles.css imports it right after
-   the theme, so everything here is available in every deck.
+   and `decks update` never touches it. styles.css imports it after the
+   engine's own rules (engine.css), so everything here is available in
+   every deck, and a rule here wins a tie with an engine rule.
 
    This is where a slide the examples do not cover gets its CSS — a
    timeline, a 2x2, a terminal card (shared/docs/slides/INSPIRATION.md has
@@ -15,6 +16,10 @@
      theme. Press T to check.
    · Name classes after the component (.timeline, .timeline-item), not the
      deck: the next deck may want it too, and then it becomes a partial.
-   · Imported BEFORE styles.css's own rules, so to change a shared
-     component, out-specify it (.reveal .my-thing) rather than repeat it.
+   · Imported AFTER the engine's rules, so a rule here wins a tie of
+     specificity (.team-card h3 over the engine's .reveal h3). Reveal's
+     own theme still beats a bare class on a p or an a: scope past it
+     (.reveal .my-thing), see "Two cascade traps" in DECKS.md.
+   · Behaviour a slide needs (a timer, a lightbox, a live background) goes
+     in shared/project.js, beside this file.
    ============================================================ */

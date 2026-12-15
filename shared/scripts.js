@@ -1189,9 +1189,10 @@ function umageSchedule() {
     if (rel.endsWith('.css')) {
       const el = findSameOriginElement('link[rel="stylesheet"][href]', 'href', rel);
       if (el) hotReloadCss(el);
-      // theme.css and the default theme arrive through styles.css's @import,
-      // so no <link> names them — and swapping styles.css does not refetch an import.
-      else if (/(^|\/)shared\/(themes\/|theme\.css$)/.test(rel)) reloadPage();
+      // theme.css, engine.css, project.css, local.css and the default theme arrive
+      // through styles.css's @import, so no <link> names them — and swapping
+      // styles.css does not refetch an import.
+      else if (/(^|\/)shared\/(themes\/|(theme|engine|project|local)\.css$)/.test(rel)) reloadPage();
       return;
     }
     if (rel.endsWith('.js')) {
@@ -1408,5 +1409,106 @@ var UMAGE_DECK_SLIDE_NUMBER = null;
     const counted = Reveal.getSlides();
     if (e.currentSlide && e.currentSlide.getAttribute('data-visibility') === 'uncounted' &&
         e.previousSlide === counted[counted.length - 1] && !held()) Reveal.slide(0);
+  });
+})();
+
+/* ----- The project's own runtime: shared/project.js, then shared/local.js -----
+   project.css lets a project style slides the engine does not have; this is
+   the same for behaviour: a live background on the title slide, a lightbox,
+   a timer, a marquee. Both files are PROJECT-OWNED (written once by
+   `decks init`, never by `decks update`): project.js is the project's (in a
+   decks repo, the design's, copied in by update), local.js a decks repo's
+   additions to it, sent back with `decks design contribute` like local.css.
+
+   Loaded HERE, not by a <script> in each deck, so every deck has them, old
+   ones included, and AFTER everything above: the review hook has already
+   captured the slides as parsed (anything these scripts clone or insert is
+   never mistaken for source), and the print, overview and format runtimes
+   are set up. In order, project.js first. A missing file is not an error.
+
+   window.decks is the whole API — small on purpose (DECKS.md, "Your own
+   runtime: project.js"):
+
+     decks.ready(fn)     fn(Reveal) once the deck is laid out: Reveal ready,
+                         and in print once its PDF layout exists (sections
+                         are then inside .pdf-page). Registered late, it runs
+                         at once. fn may return a Promise: the tools (pdf,
+                         shoot, check --visual) wait for it, up to 10s.
+     decks.slide(fn)     fn(current, previous) for the slide on screen: at
+                         ready, then on every slidechanged. Never in print.
+     decks.overview(fn)  fn(open) when the overview grid opens or closes.
+     decks.print         ?print-pdf: every slide at once, finished, no motion.
+     decks.showAll()     html.show-all now: print, the overview grid, a paged
+                         document's page view. Show the finished state.
+     decks.present / decks.receiver / decks.paged / decks.format / decks.base
+                         presenting (?present), a speaker-view preview frame,
+                         a paged format, its name, the URL of shared/.
+     decks.settled       true once both files have run and every ready fn
+                         has resolved — what the tools wait for. */
+(function initProjectRuntime() {
+  var root = document.documentElement;
+  var readyFns = [], slideFns = [], overviewFns = [];
+  var isReady = false, waiting = 2, laidOut = false;
+  var api = window.decks = {
+    print: UMAGE_PRINT_EXPORT,
+    present: UMAGE_PRESENT,
+    receiver: /receiver/i.test(location.search),
+    paged: umagePaged(),
+    format: UMAGE_FORMAT.name,
+    base: UMAGE_SHARED_BASE,
+    settled: false,
+    showAll: function () { return root.classList.contains('show-all'); },
+    ready: function (fn) { if (isReady) call(fn); else readyFns.push(fn); },
+    slide: function (fn) {
+      slideFns.push(fn);
+      if (isReady && !UMAGE_PRINT_EXPORT && typeof Reveal !== 'undefined') safe(fn, [Reveal.getCurrentSlide(), null]);
+    },
+    overview: function (fn) { overviewFns.push(fn); },
+  };
+  function safe(fn, args) {
+    try { return fn.apply(null, args); }
+    catch (e) { console.error('decks: shared/project.js / local.js threw', e); }
+  }
+  var pending = [];
+  function call(fn) {
+    var r = safe(fn, [typeof Reveal !== 'undefined' ? Reveal : null]);
+    if (r && typeof r.then === 'function') pending.push(r);
+  }
+  function fire() {
+    if (isReady || waiting || !laidOut) return;
+    isReady = true;
+    readyFns.splice(0).forEach(call);
+    if (!UMAGE_PRINT_EXPORT && typeof Reveal !== 'undefined' && Reveal.getCurrentSlide) {
+      var cur = Reveal.getCurrentSlide();
+      slideFns.forEach(function (fn) { safe(fn, [cur, null]); });
+    }
+    var cap = new Promise(function (r) { setTimeout(r, 10000); });
+    Promise.race([Promise.all(pending.map(function (p) { return p.catch(function () {}); })), cap]).then(function () {
+      api.settled = true;
+      // A project script that changed a slide's height in print: centre it again.
+      if (UMAGE_PRINT_EXPORT && pending.length && typeof adjustPrintSlides === 'function') adjustPrintSlides();
+    });
+  }
+  if (typeof Reveal === 'undefined' || !Reveal.on) { laidOut = true; }
+  else {
+    var done = function () { laidOut = true; fire(); };
+    if (UMAGE_PRINT_EXPORT) {
+      if (document.querySelector('.reveal .pdf-page')) done(); else Reveal.on('pdf-ready', done);
+    } else if (Reveal.isReady && Reveal.isReady()) done();
+    else Reveal.on('ready', done);
+    Reveal.on('slidechanged', function (e) {
+      if (!isReady || UMAGE_PRINT_EXPORT) return;
+      slideFns.forEach(function (fn) { safe(fn, [e.currentSlide, e.previousSlide]); });
+    });
+    Reveal.on('overviewshown', function () { overviewFns.forEach(function (fn) { safe(fn, [true]); }); });
+    Reveal.on('overviewhidden', function () { overviewFns.forEach(function (fn) { safe(fn, [false]); }); });
+  }
+  if (!UMAGE_SHARED_BASE) { waiting = 0; fire(); return; }
+  ['project.js', 'local.js'].forEach(function (f) {
+    var s = document.createElement('script');
+    s.src = UMAGE_SHARED_BASE + f;
+    s.async = false;   // in order: project.js, then local.js
+    s.onload = s.onerror = function () { waiting--; fire(); };
+    document.head.appendChild(s);
   });
 })();

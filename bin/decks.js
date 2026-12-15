@@ -27,8 +27,8 @@
    project; `update` refreshes it. shared/.decks-manifest.json records
    which files the tool owns and their hashes, so an update replaces
    exactly those, keeps any you edited (unless --force), and never touches
-   what the project added: its own themes, assets, shared/theme.css and
-   shared/project.css.
+   what the project added: its own themes, assets, shared/theme.css,
+   shared/project.css and shared/project.js (and local.css / local.js).
    ============================================================ */
 
 const fs = require('fs');
@@ -39,7 +39,7 @@ const PKG = path.resolve(__dirname, '..');
 const VERSION = require(path.join(PKG, 'package.json')).version;
 const MANIFEST = '.decks-manifest.json';
 /* Owned by the project, written once by init and never by update. */
-const PROJECT_OWNED = new Set(['shared/theme.css', 'shared/project.css', 'shared/local.css']);
+const PROJECT_OWNED = new Set(['shared/theme.css', 'shared/project.css', 'shared/local.css', 'shared/project.js', 'shared/local.js']);
 const SKILLS = ['new-theme', 'new-presentation', 'add-slide', 'apply-review'];
 /* A design repo makes no presentations of its own. */
 const skillsFor = mode => mode === 'design' ? SKILLS.filter(s => s !== 'new-presentation') : SKILLS;
@@ -122,7 +122,7 @@ const DESIGN_SECTION = `## Presentations (decks): this repo is a design
 This repo is a **design** for [decks](https://github.com/umage-ai/decks)
 (\`@umage.ai/decks\`, \`decks.json\` "mode": "design"): themes in
 \`shared/themes/\`, the default pick in \`shared/theme.css\`, slide CSS in
-\`shared/project.css\`, partials and template where \`decks.json\` says, and
+\`shared/project.css\` (and runtime in \`shared/project.js\`), partials and template where \`decks.json\` says, and
 the brand facts in \`brand/BRAND.md\` (the new-theme skill builds all of it). Presentations that use it live in other
 repos ("mode": "decks") and take it with \`npx decks update\`; they send
 additions back as pull requests here.
@@ -150,7 +150,7 @@ copied in by \`npx decks update\`.
   partial. Skills: \`new-presentation\`, \`add-slide\`, \`apply-review\`, \`new-theme\`.
 - **Extending the design** (unless \`decks.json\` "extend" is false): a new
   slide's CSS goes in \`shared/local.css\` (not project.css, which is the
-  design's), a new partial in one of the design's partial folders, a new
+  design's), its runtime in \`shared/local.js\` (not project.js), a new partial in one of the design's partial folders, a new
   theme in \`shared/themes/<name>/\`. \`npx decks design contribute\` sends
   them back to the design as a pull request; \`npx decks design\` shows what
   is waiting.
@@ -224,9 +224,10 @@ function init() {
   let installed = false;
   try { require.resolve('@umage.ai/decks/package.json', { paths: [root] }); installed = true; } catch (e) { /* not in this project */ }
   console.log(`decks ${VERSION} — ${mode === 'hybrid' ? '' : `a ${mode} repo, `}runtime in ${path.relative(process.cwd(), path.join(root, 'shared')) || 'shared'}/, ${Object.keys(files).length} files.${designNote}
-${mode === 'decks' ? `  shared/local.css   this repo's additions to the design: new layouts go here
+${mode === 'decks' ? `  shared/local.css   this repo's additions to the design: new layouts go here (runtime: shared/local.js)
   brand/BRAND.md     the design's facts (people, contact), from the design` : `  shared/theme.css   your default theme (themes/default to start; copy it to make your own)
-  shared/project.css your own slide styles: new layouts go here, never in styles.css${mode === 'design' ? '\n  brand/BRAND.md     the facts every deck needs: people, contact, which theme is for what' : ''}`}
+  shared/project.css your own slide styles: new layouts go here, never in styles.css
+  shared/project.js  your own slide runtime, if a layout needs one (decks.ready, decks.slide)${mode === 'design' ? '\n  brand/BRAND.md     the facts every deck needs: people, contact, which theme is for what' : ''}`}
   decks.json         project settings (all optional)
   .claude/skills/    ${skillsFor(mode).join(', ')} — for Claude Code; other agents can read them too
 
@@ -297,7 +298,7 @@ function update() {
   if (!dry) writeManifest(root, next);
   const ignored = ensureGitignore(root, project.mode, { dry, updating: true });
   if (ignored.length) report.added.push('.gitignore: ' + ignored.join(', '));
-  // A project from before project.css: styles.css now imports it, so give it one.
+  // A project from before project.css / project.js: the runtime loads them, so give it each one.
   for (const own of PROJECT_OWNED) {
     if (!fs.existsSync(path.join(root, own))) { if (!dry) copy(path.join(PKG, own), path.join(root, own)); report.added.push(own + ' (yours from now on)'); }
   }

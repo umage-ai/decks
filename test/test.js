@@ -165,7 +165,7 @@ async function renderOffline(file, k) {
         await document.fonts.ready;
         await Promise.all([...document.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
         const styles = {};
-        for (const [sel, prop] of ${JSON.stringify(k.styles.map(([s, p]) => [s, p]))}) { const el = document.querySelector(sel); styles[sel] = el ? getComputedStyle(el).getPropertyValue(prop).trim() : 'missing'; }
+        for (const [sel, prop] of ${JSON.stringify(k.styles.map(([s, p]) => [s, p]))}) { const el = document.querySelector(sel); styles[sel + '|' + prop] = el ? getComputedStyle(el).getPropertyValue(prop).trim() : 'missing'; }
         const body = getComputedStyle(document.body), h = getComputedStyle(document.querySelector('.reveal'));
         return {
           url: location.href, slides: Reveal.getTotalSlides(),
@@ -176,6 +176,8 @@ async function renderOffline(file, k) {
           // Unstyled, reveal's own body is white Times; styles.css sets the deck's face and surface.
           styled: !/Times/i.test(h.fontFamily) && getComputedStyle(document.documentElement).getPropertyValue('--default-theme').trim() !== '',
           mark: getComputedStyle(document.documentElement).getPropertyValue('--acme-mark').trim(),
+          attrs: Object.fromEntries(${JSON.stringify(Object.keys(k.attrs || {}))}.map(a => [a, document.documentElement.getAttribute(a)])),
+          settled: !!(window.decks && window.decks.settled),
         };
       })()`);
     }, { width: 1280, height: 720 });
@@ -405,10 +407,11 @@ function groups(env) {
         fs.mkdirSync(path.join(hy, 'talks/h1/assets'), { recursive: true });
         fs.copyFileSync(path.join(hy, 'shared/placeholders/screenshot.png'), path.join(hy, 'talks/h1/assets/pic.png'));
         edit(path.join(hy, 'shared/project.css'), s => s + '\n.hx-proj { --hx-proj: 11; }\n');
+        edit(path.join(hy, 'shared/project.js'), s => s + "\ndecks.ready(function () { document.documentElement.setAttribute('data-hx-js', decks.print ? 'print' : 'ready'); });\n");
         addSlides(path.join(hy, 'talks/h1'), '    <section><p class="hx-proj">Project CSS</p><img src="assets/pic.png" alt=""></section>');
         cases.push({ mode: 'hybrid', proj: hy, deck: 'talks/h1', slides: 3,
-          has: ['shared/project.css', 'shared/themes/default/theme.css', 'assets/pic.png'],
-          styles: [['.hx-proj', '--hx-proj', '11']] });
+          has: ['shared/project.css', 'shared/project.js', 'shared/themes/default/theme.css', 'assets/pic.png'],
+          styles: [['.hx-proj', '--hx-proj', '11']], attrs: { 'data-hx-js': 'ready' } });
 
         // design: the brand repo, a theme of its own as the default, slide CSS, and a showcase deck.
         const br = path.join(root, 'brand');
@@ -416,14 +419,16 @@ function groups(env) {
         copyDir(path.join(br, 'shared/themes/default'), path.join(br, 'shared/themes/acme'));
         edit(path.join(br, 'shared/themes/acme/theme.css'), s => s + '\n:root { --acme-mark: 7; }\n');
         edit(path.join(br, 'shared/theme.css'), s => s.replace('themes/default/theme.css', 'themes/acme/theme.css').replace('--default-theme: default', '--default-theme: acme'));
-        edit(path.join(br, 'shared/project.css'), s => s + '\n.acme-hero h2 { --acme-hero: 3; }\n');
+        // A tie with the engine (.reveal h2, also (0,1,1)): the project's CSS comes after it, so it wins.
+        edit(path.join(br, 'shared/project.css'), s => s + '\n.acme-hero h2 { --acme-hero: 3; letter-spacing: 3px; }\n');
+        edit(path.join(br, 'shared/project.js'), s => s + "\ndecks.ready(function () { document.documentElement.setAttribute('data-acme-js', 'ready'); });\n");
         run(['new', 'showcase/s1', '--title', 'Showcase'], br);
         addSlides(path.join(br, 'showcase/s1'), '    <section class="acme-hero"><h2>Hero</h2></section>');
         fs.writeFileSync(path.join(br, '.gitignore'), 'package/\npackage.zip\n');
         git(['init', '-q'], br); git(['add', '-A'], br); git(['commit', '-qm', 'brand'], br);
         cases.push({ mode: 'design', proj: br, deck: 'showcase/s1', slides: 3,
-          has: ['shared/project.css', 'shared/themes/acme/theme.css'], hasNot: ['shared/themes/default/theme.css'],
-          styles: [['.acme-hero h2', '--acme-hero', '3']], mark: '7' });
+          has: ['shared/project.css', 'shared/project.js', 'shared/themes/acme/theme.css'], hasNot: ['shared/themes/default/theme.css'],
+          styles: [['.acme-hero h2', '--acme-hero', '3'], ['.acme-hero h2', 'letter-spacing', '3px']], mark: '7', attrs: { 'data-acme-js': 'ready' } });
 
         // decks: presentations only, the design from the brand repo, and an addition of its own in local.css.
         const tk = path.join(root, 'talks');
@@ -431,10 +436,12 @@ function groups(env) {
         check(ini.code === 0 && fs.existsSync(path.join(tk, 'shared/themes/acme/theme.css')), 'decks repo: the design came in', ini.out.slice(-300));
         run(['new', 'talks/t1', '--title', 'Talk'], tk);
         edit(path.join(tk, 'shared/local.css'), s => s + '\n.tx-local { --tx-local: 6; }\n');
+        edit(path.join(tk, 'shared/local.js'), s => s + "\ndecks.ready(function () { document.documentElement.setAttribute('data-tx-js', document.documentElement.getAttribute('data-acme-js') + '+local'); });\n");
         addSlides(path.join(tk, 'talks/t1'), '    <section class="acme-hero"><h2>Hero</h2><p class="tx-local">Local CSS</p></section>');
         cases.push({ mode: 'decks', proj: tk, deck: 'talks/t1', slides: 3,
-          has: ['shared/project.css', 'shared/themes/acme/theme.css'], hasNot: ['shared/themes/default/theme.css'],
-          styles: [['.acme-hero h2', '--acme-hero', '3'], ['.tx-local', '--tx-local', '6']], mark: '7' });
+          has: ['shared/project.css', 'shared/project.js', 'shared/local.js', 'shared/themes/acme/theme.css'], hasNot: ['shared/themes/default/theme.css'],
+          styles: [['.acme-hero h2', '--acme-hero', '3'], ['.acme-hero h2', 'letter-spacing', '3px'], ['.tx-local', '--tx-local', '6']], mark: '7',
+          attrs: { 'data-acme-js': 'ready', 'data-tx-js': 'ready+local' } });
 
         for (const k of cases) {
           const zip = path.join(elsewhere, k.mode + '.zip');
@@ -444,7 +451,7 @@ function groups(env) {
           check(pub.code === 0 && fs.existsSync(zip), `${k.mode}: publish hands {zip} to the command`, pub.out.slice(-400));
           if (!fs.existsSync(zip)) continue;
           const names = readZip(zip).map(e => e.name);
-          const must = ['index.html', 'README.txt', 'shared/styles.css', 'shared/scripts.js', 'shared/theme.css', 'shared/local.css', 'shared/vendor/reveal/reveal.js', 'shared/vendor/reveal/reveal.css', ...k.has];
+          const must = ['index.html', 'README.txt', 'shared/styles.css', 'shared/engine.css', 'shared/scripts.js', 'shared/theme.css', 'shared/local.css', 'shared/vendor/reveal/reveal.js', 'shared/vendor/reveal/reveal.css', ...k.has];
           check(must.every(n => names.includes(n)), `${k.mode}: the zip has the runtime, the theme and the project's CSS`, must.filter(n => !names.includes(n)).join(', '));
           check(!(k.hasNot || []).some(n => names.includes(n)), `${k.mode}: and no theme the deck does not wear`, (k.hasNot || []).filter(n => names.includes(n)).join(', '));
           check(!names.some(n => /^(decks\.json|\.decks\/|\.git\/|brand\/|node_modules\/)|redline/.test(n)), `${k.mode}: nothing of the repo or the studio`, names.filter(n => /^(decks\.json|\.decks\/|\.git\/|brand\/|node_modules\/)|redline/.test(n)).join(', '));
@@ -461,9 +468,13 @@ function groups(env) {
           check(r.state && r.state.badImgs.length === 0, `${k.mode}: its images load`, JSON.stringify(r.state && r.state.badImgs));
           check(r.state && r.state.styled, `${k.mode}: styles.css and the theme apply (the deck is not unstyled)`, JSON.stringify(r.state));
           for (const [sel, prop, want] of k.styles) {
-            const got = r.state && r.state.styles[sel];
+            const got = r.state && r.state.styles[sel + '|' + prop];
             check(got === want, `${k.mode}: ${sel} gets ${prop} from the project's CSS`, `got ${got}`);
           }
+          for (const [attr, want] of Object.entries(k.attrs || {})) {
+            check(r.state && r.state.attrs[attr] === want, `${k.mode}: the project's runtime ran (${attr})`, `got ${r.state && r.state.attrs[attr]}`);
+          }
+          check(r.state && r.state.settled, `${k.mode}: window.decks settled (what the tools wait for)`);
           if (k.mark) check(r.state && r.state.mark === k.mark, `${k.mode}: the design's own theme is the one worn`, `--acme-mark: ${r.state && r.state.mark}`);
         }
       } finally {
@@ -607,6 +618,7 @@ function groups(env) {
         check(fs.existsSync(path.join(p, 'shared', 'scripts.js')) && Object.keys(man().files).length > 50, 'the runtime is vendored, with a manifest', Object.keys(man().files).length);
         check(fs.existsSync(path.join(p, 'shared', 'theme.css')) && !man().files['shared/theme.css'], 'theme.css is written and is the project\'s, not in the manifest');
         check(fs.existsSync(path.join(p, 'shared', 'project.css')) && !man().files['shared/project.css'], 'project.css is written and is the project’s, not in the manifest');
+        check(['project.js', 'local.js'].every(f => fs.existsSync(path.join(p, 'shared', f)) && !man().files['shared/' + f]) && man().files['shared/engine.css'], 'project.js and local.js are the project’s; engine.css is the tool’s');
         check(fs.existsSync(path.join(p, 'decks.json')) && fs.existsSync(path.join(p, '.claude', 'skills', 'apply-review', 'SKILL.md')), 'decks.json and the skills');
         check(/shared\/docs\/DECKS\.md/.test(fs.readFileSync(path.join(p, 'CLAUDE.md'), 'utf8')), 'CLAUDE.md points at the guide');
         const gi = fs.readFileSync(path.join(p, '.gitignore'), 'utf8').split(/\r?\n/);
@@ -645,6 +657,30 @@ function groups(env) {
         check(fs.readFileSync(path.join(p, 'shared', 'theme.css'), 'utf8') === '/* my default */' && fs.existsSync(path.join(p, 'shared', 'themes', 'mine', 'theme.css')), 'theme.css and the project\'s own theme are untouched');
         run(['update', '--force'], p);
         check(!/\/\* mine \*\//.test(fs.readFileSync(styles, 'utf8')), '--force replaces the edited file');
+        // A project from before project.js: update writes one, and keeps the one it has.
+        fs.rmSync(path.join(p, 'shared', 'project.js'));
+        fs.writeFileSync(path.join(p, 'shared', 'local.js'), '/* mine */\n');
+        const u2 = run(['update'], p);
+        check(fs.existsSync(path.join(p, 'shared', 'project.js')) && /project\.js \(yours from now on\)/.test(u2.out) && fs.readFileSync(path.join(p, 'shared', 'local.js'), 'utf8') === '/* mine */\n', 'update writes a missing project.js and leaves local.js alone', u2.out.slice(0, 300));
+        // The project's own page-* and card-* partials go to the paged libraries;
+        // an agenda's link to a deck's section id is a note, not a failure.
+        fs.copyFileSync(path.join(REPO, 'shared', 'theme.css'), path.join(p, 'shared', 'theme.css'));   // the test above wrote stubs
+        fs.rmSync(path.join(p, 'shared', 'themes', 'mine'), { recursive: true, force: true });
+        const ps = path.join(p, 'brand', 'slides');
+        fs.mkdirSync(ps, { recursive: true });
+        const cfgFile = path.join(p, 'decks.json');
+        fs.writeFileSync(cfgFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(cfgFile, 'utf8')), partials: ['brand/slides'] }, null, 2));
+        fs.writeFileSync(path.join(ps, 'page-flyer.html'), '<!-- A flyer page. -->\n<section><h2>Flyer</h2></section>\n');
+        fs.writeFileSync(path.join(ps, 'card-hook-x.html'), '<!-- A hook card. -->\n<section><h2>Hook</h2></section>\n');
+        fs.writeFileSync(path.join(ps, 'agenda-x.html'), '<!-- An agenda. -->\n<section><h2>Agenda</h2><p><a href="#introduction">Introduction</a></p></section>\n');
+        const lib = run(['library'], p);
+        const libRead = f => { try { return fs.readFileSync(path.join(p, 'slide-library', f), 'utf8'); } catch (e) { return ''; } };
+        check(lib.code === 0 && /id="agenda-x"/.test(libRead('index.html')) && !/id="(page-flyer|card-hook-x)"/.test(libRead('index.html')), 'library: a project slide on the 16:9 deck, its page and card not', lib.out.slice(-300));
+        check(/id="page-flyer"/.test(libRead('pages/index.html')) && /id="card-hook-x"/.test(libRead('social/index.html')), 'library: page-* in the page library, card-* in the card library');
+        check(/note: #introduction/.test(lib.out), 'library: the agenda\'s dead link is noted', lib.out.slice(-300));
+        const chkRun = require('child_process').spawnSync(process.execPath, [CLI, 'check'], { cwd: p, encoding: 'utf8' });
+        const chk = { code: chkRun.status, out: String(chkRun.stdout) + String(chkRun.stderr) };
+        check(chk.code === 0 && /\[links\][^\n]*#introduction/.test(chk.out), 'check: a dead link in the library is a note, not a failure', chk.out.slice(-500));
       } finally { fs.rmSync(p, { recursive: true, force: true }); }
     },
 

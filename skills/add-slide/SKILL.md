@@ -78,10 +78,12 @@ studio.
 
 ## Guardrails
 
-- **Never touch `shared/` except `shared/project.css`** (`shared/local.css`
-  in a decks repo). The rest belongs to the tool and `decks update`
-  replaces it; `project.css` is the project's, and `decks update` leaves
-  it alone.
+- **Never touch `shared/` except `shared/project.css`** and, for a slide
+  that needs behaviour, `shared/project.js` (`shared/local.css` /
+  `local.js` in a decks repo). The rest belongs to the tool and `decks
+  update` replaces it; those are the project's, and `decks update` leaves
+  them alone. A runtime goes through `window.decks` and shows the finished
+  state in print and the overview (DECKS.md, "Your own runtime").
 - **No inline styles.** Compose with the existing classes, or add a class
   to `shared/project.css`. Colours through tokens only.
 - **Cover first, outro last** is the convention. **+ Slide** keeps the

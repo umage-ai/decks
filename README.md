@@ -75,6 +75,7 @@ your-repo/
 ├── shared/             # the runtime, vendored — `decks update` refreshes it
 │   ├── theme.css       # yours: which theme is the default
 │   ├── project.css     # yours: CSS for the slides you build
+│   ├── project.js      # yours: their runtime, if they need one
 │   └── themes/<yours>/ # yours: your identity, beside themes/default
 ├── brand/slides/       # yours (optional): your own partials — people, outro, …
 └── talks/kickoff/index.html

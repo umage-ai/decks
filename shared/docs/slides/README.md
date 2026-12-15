@@ -14,7 +14,8 @@ kinds of slide worth building.**
    layout is markup in the deck plus its CSS in `shared/project.css` (the
    project's own stylesheet, never touched by `decks update`); one worth
    reusing becomes a partial in the project's partials folder
-   (`decks.json` "partials"). Never edit `shared/styles.css`.
+   (`decks.json` "partials"). Behaviour it needs goes in
+   `shared/project.js`. Never edit `shared/styles.css` or `engine.css`.
 2. **Every slide is 1280x720 and overflow is SILENT** — no scrollbar, no
    error. The "Hard limits" section of each doc is the budget. Verify with
    `node tools/check.js --visual`, never by eye alone. A paged document

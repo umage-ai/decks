@@ -163,13 +163,16 @@ async function waitFor(client, expression, { tries = 150, every = 200 } = {}) {
 
 /* The readiness conditions our documents actually have. Live: Reveal is up and
    the webfont has applied — measurements taken before that are wrong. Print:
-   Reveal has built its .pdf-page layout. */
+   Reveal has built its .pdf-page layout. Both: the project's own runtime
+   (shared/project.js, local.js) has run its ready hooks — window.decks.settled,
+   set by scripts.js; a runtime from before it has no window.decks. */
+const PROJECT_SETTLED = `!(window.decks && window.decks.settled === false)`;
 const READY_LIVE =
-  `typeof Reveal !== 'undefined' && Reveal.isReady() && document.fonts.status === 'loaded'`;
+  `typeof Reveal !== 'undefined' && Reveal.isReady() && document.fonts.status === 'loaded' && ${PROJECT_SETTLED}`;
 const READY_PRINT =
   `document.querySelectorAll('.reveal .pdf-page').length > 1 &&
    !document.body.classList.contains('loading-scroll-mode') &&
-   document.fonts.status === 'loaded'`;
+   document.fonts.status === 'loaded' && ${PROJECT_SETTLED}`;
 
 /* EVERY LINKED STYLESHEET HAS PARSED, and this is not paranoia.
 
